@@ -511,3 +511,13 @@ def test_a_scene_says_marked_in_red_only_when_it_has_a_red_layer():
     detail = (ROOT / "scripts/results_site/detail.js").read_text()
     assert 'layer.key === "problem" && layer.parts.some((part) => part.mesh)' in detail
     assert "not marked in this view" in detail
+
+
+def test_the_chart_draws_pass_rate_as_bar_length_not_counts():
+    """Dan, 2026-11-14: a bar that draws every design is the same length for every model and compares nothing. The
+    bar is the share that pass; the designs that didn't pass or weren't graded are counted under it, not drawn."""
+    page = (ROOT / "scripts/results_site/app.js").read_text()
+    row = page[page.index("function chartRow("):page.index("function renderScorecardChart(")]
+    assert "width:${(100 * segment.n / cell.trials)" in row
+    assert "segments.filter((segment) => segment.drawn)" in row
+    assert "--n:${segment.n}" not in row
