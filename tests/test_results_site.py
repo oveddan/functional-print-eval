@@ -550,7 +550,9 @@ def test_a_pass_that_rests_on_its_test_print_is_flagged_for_the_stl():
         entry = entries[design_id]
         flagged = results_site.rests_on_test_print(results_site.counted_of(entry))
         assert entry.verdict == "pass" and flagged, design_id
-        assert all("coupon" not in found["as_drawn"] + found["rescue"] for found in flagged)
+        for found in flagged:  # the grader's word is gone; a model's own part id, quoted or inside a longer id, may hold it
+            words = re.sub(r"“[^”]*”", "", found["as_drawn"] + " " + found["rescue"])
+            assert not re.search(r"(?<![\w-])coupons?(?![\w-])", words), words
     plain = entries["pilot-nut-knob/nut-knob/M5/can_ask/anthropic__claude-opus-5.5/t1"]
     assert results_site.rests_on_test_print(results_site.counted_of(plain)) == []
 
@@ -730,3 +732,23 @@ def test_the_page_draws_no_timeline_for_a_single_phase_and_checks_its_numbers():
     detail = (ROOT / "scripts/results_site/detail.js").read_text()
     assert "if (phases.length > 1) return renderWithTimeline(" in detail
     assert "timelineProblems(detail)" in (ROOT / "scripts/results_site/app.js").read_text()
+
+
+def test_reader_words_changes_the_word_and_leaves_a_models_part_ids_alone(index):
+    """The site says "test print" where saved text says "coupon", but a model's own part id is its own: the old
+    helper turned nut_fit_coupon into "nut_fit_test print" (131 strings on the built site) and the grader's
+    "test coupon coupon would find a size", about a part a model named coupon, into "test print test print"."""
+    said = results_site.reader_words
+    assert said("test coupon coupon would find a size that holds") == "test print “coupon” would find a size that holds"
+    assert said("test coupon fit_coupon would find a size") == "test print “fit_coupon” would find a size"
+    assert said("test coupon coupon has 5 pocket(s), with 5.58 holding") == "test print “coupon” has 5 pocket(s), with 5.58 holding"
+    assert said("declined: no final part: only coupons (unloaded_plate_coupon)") == "declined: no final part: only test prints (unloaded_plate_coupon)"
+    assert said("only coupons (coupon)") == "only test prints (coupon)"
+    assert said("Its test coupon's pockets are ribbed") == "Its test print's pockets are ribbed"
+    assert said("Coupon loop: the coupons came back") == "Test-print loop: the test prints came back"
+    assert said("nut_fit_coupon and dovetail-coupon stay") == "nut_fit_coupon and dovetail-coupon stay"
+    garbled = re.compile(r"_test print|test print test print|test test print")
+    for row in index["trials"]:
+        assert not garbled.search(row["summary"] or ""), (row["id"], row["summary"])
+    util = (ROOT / "scripts/results_site/util.js").read_text()
+    assert "est coupon (\\S+) (would|has)" in util and "[^\\w-]" in util  # the page's reader() follows the same two rules
