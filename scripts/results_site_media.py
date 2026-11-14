@@ -76,7 +76,7 @@ CACHE_CONTROL = "public, max-age=31536000, immutable"
 CONTENT_TYPES = {".webp": "image/webp", ".glb": "model/gltf-binary"}
 
 VERSION = 1  # bump to re-render every design
-SCENE_VERSION = 4  # bump to redraw only the assembled views (a design whose record is otherwise current keeps its renders)
+SCENE_VERSION = 5  # bump to redraw only the assembled views (a design whose record is otherwise current keeps its renders)
 SCENE_TASKS = ("estoa-light", "bearing-wheel", "tripod-plate", "nut-knob")
 THUMB = (640, 512)
 SUPERSAMPLE = 2
@@ -555,7 +555,7 @@ def scenes(folder, sub, findings, declined, task):
     except Exception as e:  # the view helps read a design; one that can't be drawn mustn't lose the parts
         print(f"no scene for {rel(folder)}: {type(e).__name__}: {e}", file=sys.stderr)
         drawn_here = task.split("/")[0] in hardware_scene_tasks()
-        scene, why = None, (f"the grader's geometry couldn't be read on this design ({type(e).__name__})" if drawn_here else None)
+        scene, why = None, ("the checks couldn't read this design's shape, so there's nowhere to put the hardware" if drawn_here else None)
     return {"scene": scene, "scene_none": why, "scene_version": SCENE_VERSION}
 
 
@@ -668,7 +668,7 @@ def manifest_scene(scene, parts):
                   **({"part": part["part"]} if "part" in part else {}), **({"fit": part["fit"]} if part.get("fit") else {})}
                  for part in layer["parts"]]
         layers.append({"key": layer["key"], "label": layer["label"], "color": layer["color"], "parts": drawn})
-    extra = {key: scene[key] for key in ("fit", "fit_note", "notes") if key in scene}
+    extra = {key: scene[key] for key in ("kind", "fit", "fit_note", "notes") if key in scene}
     return {"layers": layers, "fails": scene["fails"], "assumed_fails": scene["assumed_fails"], **extra}
 
 
