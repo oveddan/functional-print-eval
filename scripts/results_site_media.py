@@ -56,6 +56,8 @@ CACHE_CONTROL = "public, max-age=31536000, immutable"
 CONTENT_TYPES = {".webp": "image/webp", ".glb": "model/gltf-binary"}
 
 VERSION = 1  # bump to re-render every design
+SCENE_VERSION = 4  # bump to redraw only the assembled views (a design whose record is otherwise current keeps its renders)
+SCENE_TASKS = ("estoa-light", "bearing-wheel", "tripod-plate", "nut-knob")
 THUMB = (640, 512)
 SUPERSAMPLE = 2
 PART_RGB = (176, 186, 196)
@@ -391,6 +393,24 @@ def part_entry(folder, part_id, role, failed, task):
             "size_mm": [round(float(v), 2) for v in mesh.extents]}
 
 
+def hardware_scene_entry(folder, sub, findings, declined, task):
+    """A wheel's, tripod plate's or knob's assembled view (scripts/hardware_scene.py), each hardware mesh saved as a
+    GLB: (scene, None), (None, why there's none) or (None, None) for a task it doesn't draw."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import hardware_scene
+    counted = [] if declined else [SimpleNamespace(**finding) for finding in findings if not finding.get("test_print")]
+    drawn, why = hardware_scene.scene(sub, task, counted, folder / "parts")
+    if drawn is None:
+        return None, why
+    for layer in drawn["layers"]:
+        for part in layer["parts"]:
+            if layer["key"] == "printed":
+                part["part"] = part.pop("name")
+            else:
+                part["mesh"] = store(glb_bytes(part.pop("mesh_obj")), f"scene-{layer['key']}.glb")
+    return drawn, None
+
+
 def scene_entry(folder, sub, findings, declined, slug):
     """The assembled view (scripts/assembly_scene.py) with each layer saved as a GLB, or None."""
     if sub.assembly is None:
@@ -456,13 +476,39 @@ def _process(folder):
         error = error or ("no final part: the design holds only test prints" if not sub.parts else "no parts")
         return {"rel": rel(folder), "version": VERSION, "built": False, "error": error, "parts": [],
                 "scene": None}
+    parts.sort(key=lambda part: (part["role"] != "final", part["id"]))
+    record = {"rel": rel(folder), "version": VERSION, "built": True, "error": error, "parts": parts}
+    return record | scenes(folder, sub, findings, declined, task)
+
+
+def scenes(folder, sub, findings, declined, task):
+    """The record's assembled view: {scene, scene_none (why a wheel, plate or knob has none), scene_version}."""
     try:
-        scene = scene_entry(folder, sub, findings, declined, safe(rel(folder)))
+        scene, why = hardware_scene_entry(folder, sub, findings, declined, task)
+        if scene is None and why is None:
+            scene = scene_entry(folder, sub, findings, declined, safe(rel(folder)))
     except Exception as e:  # the view helps read a design; one that can't be drawn mustn't lose the parts
         print(f"no scene for {rel(folder)}: {type(e).__name__}: {e}", file=sys.stderr)
-        scene = None
-    parts.sort(key=lambda part: (part["role"] != "final", part["id"]))
-    return {"rel": rel(folder), "version": VERSION, "built": True, "error": error, "parts": parts, "scene": scene}
+        drawn_here = task.split("/")[0] in hardware_scene_tasks()
+        scene, why = None, (f"the grader's geometry couldn't be read on this design ({type(e).__name__})" if drawn_here else None)
+    return {"scene": scene, "scene_none": why, "scene_version": SCENE_VERSION}
+
+
+def hardware_scene_tasks():
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import hardware_scene
+    return hardware_scene.TASKS
+
+
+def redraw_scene(folder, record):
+    """A current record whose assembled view is older than SCENE_VERSION, with the view drawn again."""
+    try:
+        sub = submission_to_build(folder)
+        findings, declined = saved_findings(folder)
+        return record | scenes(folder, sub, findings, declined, task_of(folder))
+    except Exception as e:
+        print(f"no scene for {rel(folder)}: {type(e).__name__}: {e}", file=sys.stderr)
+        return record | {"scene": None, "scene_none": None, "scene_version": SCENE_VERSION}
 
 
 def work(folder):
@@ -471,7 +517,11 @@ def work(folder):
     if path.exists():
         saved = json.loads(path.read_text())
         if saved.get("version") == VERSION:
-            return saved
+            if not saved["built"] or saved.get("scene_version") == SCENE_VERSION or task_of(folder).split("/")[0] not in SCENE_TASKS:
+                return saved
+            record = redraw_scene(folder, saved)
+            path.write_text(json.dumps(record, indent=1, sort_keys=True))
+            return record
     record = process(folder)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=1, sort_keys=True))
@@ -544,9 +594,11 @@ def manifest_scene(scene, parts):
     layers = []
     for layer in scene["layers"]:
         drawn = [{"mesh": meshes.get(part["part"]) if "part" in part else url_of(part["mesh"]), "matrix": part["matrix"],
-                  **({"part": part["part"]} if "part" in part else {})} for part in layer["parts"]]
+                  **({"part": part["part"]} if "part" in part else {}), **({"fit": part["fit"]} if part.get("fit") else {})}
+                 for part in layer["parts"]]
         layers.append({"key": layer["key"], "label": layer["label"], "color": layer["color"], "parts": drawn})
-    return {"layers": layers, "fails": scene["fails"], "assumed_fails": scene["assumed_fails"]}
+    extra = {key: scene[key] for key in ("fit", "fit_note", "notes") if key in scene}
+    return {"layers": layers, "fails": scene["fails"], "assumed_fails": scene["assumed_fails"], **extra}
 
 
 def write_manifest(records):
@@ -554,7 +606,8 @@ def write_manifest(records):
     for record in records:
         designs[record["rel"]] = {"built": record["built"], "error": record["error"],
                                   "parts": [manifest_part(part) for part in record["parts"]],
-                                  "scene": manifest_scene(record.get("scene"), record["parts"])}
+                                  "scene": manifest_scene(record.get("scene"), record["parts"]),
+                                  **({"scene_none": record["scene_none"]} if record.get("scene_none") else {})}
     text = json.dumps({"designs": designs}, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
     assert "/Users/" not in text and str(Path.home()) not in text
     MANIFEST.write_text(text)
@@ -592,7 +645,7 @@ def main():
     parser.add_argument("--only", help="only designs whose path under results/runs contains this")
     parser.add_argument("--no-upload", action="store_true", help="build and render, but don't upload")
     parser.add_argument("--workers", type=int, default=6, help="more can run the GPU out of memory, and offscreen renders come back empty")
-    parser.add_argument("--upload-workers", type=int, default=8)
+    parser.add_argument("--upload-workers", type=int, default=6, help="more hit Cloudflare's rate limit")
     args = parser.parse_args()
     RECORDS.mkdir(parents=True, exist_ok=True)
     OBJECTS.mkdir(parents=True, exist_ok=True)
