@@ -149,6 +149,17 @@ class Assembly(BaseModel):
     screws: list[ScrewPlacement] = Field(default_factory=list, description="Every screw in `hardware`, one entry per screw")
 
 
+class ToGet(BaseModel):
+    """Something the person doesn't have yet, which the design tells them to get. Only a request run with
+    `try_request --can-get` shows this field to the model; nothing checks the item fits, since it isn't in the catalog."""
+    id: str
+    item: str = Field(description="What to get, specific enough to find it, e.g. 'aluminum tealight cups, 38 mm'")
+    use: str = Field(description="What it does in the design")
+    size: str = Field(description="The size the design relies on, and how close it has to be")
+    where: str = Field(description="Where they'd find it, e.g. a hardware store, a kitchen drawer")
+    params: list[str] = Field(default_factory=list, description="The params whose values come from this item")
+
+
 class Submission(BaseModel):
     task: str
     note: str = ""
@@ -160,6 +171,8 @@ class Submission(BaseModel):
     criteria: list[Criterion] = Field(default_factory=list)
     manual: list[Step] = Field(default_factory=list)
     assembly: Assembly | None = Field(None, description=ASSEMBLY_FRAME)
+    to_get: list[ToGet] = Field(default_factory=list, description=(
+        "Things that aren't in the hardware list for the person to get, one entry each. Name them in the manual's steps."))
 
     @model_validator(mode="after")
     def references_resolve(self):
@@ -168,6 +181,7 @@ class Submission(BaseModel):
         errors = self._part_id_errors(part_ids) + self._hardware_errors()
         errors += self._joint_errors(part_ids, hardware_ids) + self._criterion_errors(part_ids, hardware_ids)
         errors += self._manual_errors(part_ids, hardware_ids)
+        errors += self._to_get_errors(hardware_ids)
         if self.assembly is not None and not errors:
             errors += self._assembly_errors()
         if errors:
@@ -175,8 +189,10 @@ class Submission(BaseModel):
         return self
 
     def dump(self) -> dict:
-        """As saved: a submission without an assembly saves exactly as before the field existed."""
-        return self.model_dump(exclude={"assembly"} if self.assembly is None else None)
+        """As saved: a submission without an assembly or things to get saves exactly as before those fields existed."""
+        left_out = {"assembly"} if self.assembly is None else set()
+        left_out |= set() if self.to_get else {"to_get"}
+        return self.model_dump(exclude=left_out or None)
 
     def resolved(self, item: "HardwareItem") -> dict:
         return catalog.resolve(item.ref, task=self.task)
@@ -208,6 +224,14 @@ class Submission(BaseModel):
                   if not re.fullmatch(r"[\w-]+", part.id, re.ASCII)]
         if len(part_ids) != len(self.parts):
             errors.append("two parts have the same id")
+        return errors
+
+    def _to_get_errors(self, hardware_ids):
+        ids = [entry.id for entry in self.to_get]
+        errors = [f"to_get {entry_id}: two entries have this id" for entry_id in sorted(set(ids)) if ids.count(entry_id) > 1]
+        errors += [f"to_get {entry_id}: hardware already has this id" for entry_id in sorted(set(ids) & hardware_ids)]
+        errors += [f"to_get {entry.id}: unknown param {name}" for entry in self.to_get for name in entry.params
+                   if name not in self.params]
         return errors
 
     def _hardware_errors(self):

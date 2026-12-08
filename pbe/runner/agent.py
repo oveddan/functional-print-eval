@@ -134,12 +134,16 @@ SUBMIT_LINE_BUILDS_FIRST = ("- submit_design(...): hand in the finished design. 
                             "build, you get its error back to fix. A design whose parts all build ends the conversation.")
 
 
-def _design_schema(assembly):
+def _design_schema(assembly, can_get=False):
     """submit_design's parameters. `assembly` appears only for a task whose format.yaml asks for it,
-    and is then required; every other task gets exactly the schema it had before the field existed."""
+    and is then required; `to_get` only for a request run with try_request --can-get. Every other task
+    gets exactly the schema it had before those fields existed."""
     design = _inline(Submission.model_json_schema())
     design["properties"].pop("task")  # the runner fills it in
     design["required"] = [r for r in design["required"] if r != "task"]
+    to_get = design["properties"].pop("to_get")
+    if can_get:
+        design["properties"]["to_get"] = to_get
     field = design["properties"].pop("assembly")
     if assembly:
         schema = next(option for option in field["anyOf"] if option.get("type") == "object")
@@ -149,8 +153,8 @@ def _design_schema(assembly):
 
 
 @cache
-def tools(condition="can_ask", assembly=False):
-    design = _design_schema(assembly)
+def tools(condition="can_ask", assembly=False, can_get=False):
+    design = _design_schema(assembly, can_get)
     submit = SUBMIT_BUILDS_FIRST if condition == python_tool.CONDITION else SUBMIT
 
     def function_tool(name, description, parameters):
@@ -420,6 +424,11 @@ The person has these too, for this design only. Refer to each by its reference, 
 ```yaml
 {parts}```
 """
+ONLY_THE_LIST = "use only the hardware listed below"
+OR_WHAT_YOU_NAME = "use the hardware listed below or things you tell them to get"
+TO_GET_RULE = ("- You can also tell them to get things that aren't in the hardware list. List each in `to_get`: what it is, "
+               "what it's for, the size the design relies on and where they'd find it. Each dimension the design takes "
+               "from it is a named param, named in that entry's `params`.")
 ASSEMBLY_RULE = ("- Say where each final part and each of their own parts with a frame goes in the finished piece, and where "
                  "each screw goes, in `assembly`.")
 
@@ -440,6 +449,9 @@ def _with_task_format(text, task_format: TaskFormat | None):
         text = text.replace(before_how_to_work, section + before_how_to_work)
     if task_format.assembly:
         text = f"{text}\n{ASSEMBLY_RULE}"
+    if task_format.can_get:
+        assert text.count(ONLY_THE_LIST) == 1
+        text = f"{text.replace(ONLY_THE_LIST, OR_WHAT_YOU_NAME)}\n{TO_GET_RULE}"
     return text
 
 
@@ -512,7 +524,7 @@ def run_trial(task, model, condition="can_ask", max_turns=8, max_tokens=32000, c
     started = time.monotonic()
     for _ in range(max_turns):
         try:
-            response = chat(model, messages, tools=tools(condition, task.format.assembly), max_tokens=max_tokens,
+            response = chat(model, messages, tools=tools(condition, task.format.assembly, task.format.can_get), max_tokens=max_tokens,
                             **llm.caching_params(model))
         except llm.LLMError as e:
             error = str(e)
