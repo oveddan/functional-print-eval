@@ -51,6 +51,7 @@ class TaskFormat(BaseModel):
     hardware_left_out: list[str] = []  # sections of catalog/hardware.yaml the prompt leaves out; the hidden facts carry them
     datasheet: list[Path] = []  # page images handed over with the request in can_ask_datasheet; relative to the task folder
     datasheet_line: str = ""  # what the person says as they hand it over
+    can_get: bool = False  # the model may tell the person to get things not in the hardware list (try_request --can-get only)
 
 
 
@@ -67,12 +68,14 @@ class Task:
 OWN_REQUEST = "own-request"  # the id of a task made from someone's own words, with no folder under tasks/
 
 
-def from_request(request: str) -> Task:
+def from_request(request: str, can_get: bool = False) -> Task:
     """A throwaway task from a request someone writes themselves: nothing hidden for the model to
-    measure and no requirements of its own, so only the general checks (graders/checks.ALL) grade it."""
+    measure and no requirements of its own, so only the general checks (graders/checks.ALL) grade it.
+    With can_get, the model may also tell the person to get things that aren't in the hardware list."""
     if not request.strip():
         raise ValueError("the request is empty: say what you want printed")
-    return Task(OWN_REQUEST, request.strip(), hidden_facts={}, requirements=[], reference=None)
+    return Task(OWN_REQUEST, request.strip(), hidden_facts={}, requirements=[], reference=None,
+                format=TaskFormat(can_get=can_get))
 
 
 def _variants(family):
