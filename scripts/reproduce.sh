@@ -12,8 +12,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 unset OPENROUTER_API_KEY  # nothing here may call a model
 
-TASKS="m5-spacer tripod-plate bearing-wheel nut-knob/M3 nut-knob/M5 nut-knob/M8"
-FAMILIES="m5-spacer tripod-plate bearing-wheel nut-knob"
+# every task with a reference, as CI checks them (.github/workflows/ci.yml), and their families for the regrade
+TASKS="m5-spacer tripod-plate bearing-wheel nut-knob/M3 nut-knob/M5 nut-knob/M8 estoa-light servo-mount servo-arm"
+FAMILIES="m5-spacer tripod-plate bearing-wheel nut-knob estoa-light servo-mount servo-arm"
 
 step() {
   echo
