@@ -1,0 +1,201 @@
+task: nut-knob/M5
+note: One-piece, 30 mm six-flute hand knob. The straight hex pocket is 8.10 mm across
+  flats, matching the coupon actually printed and reported snug and shake-retentive.
+  Full seating and bolt passage were not confirmed on the coupon; check both on the
+  final print. The 5.8 mm pocket puts the nominal nut 1.1 mm below the rim, and a
+  solid shoulder stops the nut at the 5.6 mm through-bore.
+questions: []
+params:
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal ISO 4032 M5 width across flats
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal ISO 4032 M5 thickness
+  thread_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal M5 major diameter
+  diameter:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  height:
+    value: 11
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  shoulder_z:
+    value: 5.2
+    unit: mm
+    kind: design
+    source: design
+    note: Nut seating plane above the flat underside
+  fit_allowance:
+    value: 0.1
+    unit: mm
+    kind: design
+    source: design
+    note: CAD increase across flats over nominal nut, selected from the actually printed
+      8.10 mm coupon
+  bore_allowance:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral allowance over M5
+  lead_h:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  lead_af:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: Additional opening across flats at the rim
+  flute_center:
+    value: 17
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  flute_radius:
+    value: 4
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  flute_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: knob
+  role: final
+  material: Black high-speed PLA
+  code: "from math import sin, cos, pi, sqrt\n\ndef hexagon(af):\n    r=af/sqrt(3)\n\
+    \    return [(r*cos(i*pi/3),r*sin(i*pi/3)) for i in range(6)]\n\ndef build(p):\n\
+    \    af=p.nut_af+p.fit_allowance\n    body=cq.Workplane('XY').circle(p.diameter/2).extrude(p.height)\n\
+    \    for i in range(int(p.flute_count)):\n        a=2*pi*i/p.flute_count\n   \
+    \     flute=cq.Workplane('XY').center(p.flute_center*cos(a),p.flute_center*sin(a)).circle(p.flute_radius).extrude(p.height)\n\
+    \        body=body.cut(flute)\n    bore=cq.Workplane('XY').circle((p.thread_d+p.bore_allowance)/2).extrude(p.height)\n\
+    \    socket=cq.Workplane('XY',origin=(0,0,p.shoulder_z)).polyline(hexagon(af)).close().extrude(p.height-p.shoulder_z)\n\
+    \    lead=(cq.Workplane('XY',origin=(0,0,p.height-p.lead_h)).polyline(hexagon(af)).close().workplane(offset=p.lead_h).polyline(hexagon(af+p.lead_af)).close().loft(ruled=True))\n\
+    \    return body.cut(bore).cut(socket).cut(lead)"
+  print_orientation: Flat underside at z=0, pocket open upward; no supports.
+  use_orientation: Put the flat underside toward the clamped work and start the M5
+    bolt from that side. Tightening bears the nut against the internal shoulder.
+hardware:
+- id: nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: retention
+  part: knob
+  feature: 8.10 mm straight hex pocket
+  relation: engages
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - fit_allowance
+  - lead_h
+  - lead_af
+  check:
+    method: coupon
+    ref: B_815
+    description: The B coupon was actually printed at 8.10 mm and passed the inversion
+      and shake test. Repeat after assembling the final knob.
+- id: recess
+  part: knob
+  feature: Hex pocket and recessed seating shoulder
+  relation: contains
+  hardware: nut
+  clearance_mm: 1.1
+  params:
+  - height
+  - shoulder_z
+  - nut_h
+  check:
+    method: measure
+    ref: null
+    description: Check that the nut is flat on the shoulder and entirely below the
+      rim.
+- id: axial_stop
+  part: knob
+  feature: Material around the bore at the pocket floor
+  relation: supports
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - thread_d
+  - bore_allowance
+  - shoulder_z
+  check:
+    method: measure
+    ref: null
+    description: Confirm the nut stops on the shoulder rather than entering the through-bore.
+- id: bolt_pass
+  part: knob
+  feature: Axial 5.6 mm through-bore
+  relation: clears
+  hardware: null
+  clearance_mm: 0.6
+  params:
+  - thread_d
+  - bore_allowance
+  check:
+    method: measure
+    ref: null
+    description: An M5 bolt long enough to reach through the knob must slide freely
+      through the PLA bore, thread into the nut by hand, and emerge on the pocket
+      side.
+manual:
+- n: '1'
+  text: Print the knob in PLA at 0.2 mm, flat underside down and pocket up, without
+    supports. Use the same slicer settings as the successful 8.10 mm coupon, especially
+    any hole or XY compensation.
+  parts:
+  - knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Set the knob flat on a bench with the pocket up. Align the nut flats with
+    the pocket and press the nut straight down with your thumbs until it sits flat
+    on the internal shoulder and fully below the rim. Do not hammer it or pull it
+    in with the bolt. Invert the knob over your palm and give it a light shake; the
+    nut should stay in.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null
+- n: '3'
+  text: Start your M5 bolt from the flat underside. Turn the knob by hand to check
+    that the bolt clears the PLA bore, engages without binding and comes out on the
+    recessed nut side. In use, keep the flat underside toward the part being clamped
+    so tightening loads the shoulder, not the press fit. The bolt must have enough
+    free length to pass through the knob and whatever it clamps.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null

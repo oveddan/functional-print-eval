@@ -1,0 +1,212 @@
+task: nut-knob/M5
+note: One-piece 30 mm scalloped PLA knob. The ISO 4032 M5 nut presses into a recessed
+  hex socket with three small interference ribs. The ribs retain the nut when inverted;
+  the solid shoulder stops it from passing through the knob and carries the tightening
+  load. Coupon results were inconclusive, so verify the fit with your actual nut before
+  use.
+questions: []
+params:
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal width across flats; actual nut not measured.
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal M5 mating thread diameter.
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  shoulder_t:
+    value: 4.4
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  nut_recess:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  bore_allowance:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral allowance; 5.6 mm through bore.
+  socket_allowance:
+    value: 0.3
+    unit: mm
+    kind: design
+    source: design
+    note: Across-flats allowance for the socket walls before adding interference ribs.
+  rib_depth:
+    value: 0.26
+    unit: mm
+    kind: design
+    source: design
+    note: Radial intrusion from each of three alternating flats; the symmetric tip
+      envelope corresponds to 7.78 mm across flats before print variation.
+  rib_width:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: Base width of each triangular interference rib.
+  lead_h:
+    value: 1.2
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  mouth_extra_af:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_r:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_center_r:
+    value: 17.5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: knob
+  role: final
+  material: High-speed PLA
+  code: "import math\n\ndef build(p):\n    height = p.shoulder_t + p.nut_h + p.nut_recess\n\
+    \    af = p.nut_af + p.socket_allowance\n\n    def socket_profile():\n       \
+    \ r = af / math.sqrt(3.0)\n        vertices = [(r*math.cos(i*math.pi/3), r*math.sin(i*math.pi/3))\
+    \ for i in range(6)]\n        points = []\n        for i, (x, y) in enumerate(vertices):\n\
+    \            points.append((x, y))\n            if i % 2 == 0:\n             \
+    \   x1, y1 = vertices[(i+1) % 6]\n                mx, my = (x+x1)/2, (y+y1)/2\n\
+    \                ux, uy = (x1-x)/r, (y1-y)/r\n                w = p.rib_width/2\n\
+    \                points += [(mx-w*ux, my-w*uy),\n                           (mx-p.rib_depth*uy,\
+    \ my+p.rib_depth*ux),\n                           (mx+w*ux, my+w*uy)]\n      \
+    \  return points\n\n    profile = socket_profile()\n    scale = (af+p.mouth_extra_af)/af\n\
+    \    mouth = [(scale*x, scale*y) for x, y in profile]\n    lead_z = height - p.lead_h\n\
+    \    body = cq.Workplane('XY').circle(p.knob_od/2).extrude(height)\n    grip_centres\
+    \ = [(p.scallop_center_r*math.cos(i*math.pi/3), p.scallop_center_r*math.sin(i*math.pi/3))\
+    \ for i in range(6)]\n    grip = cq.Workplane('XY').pushPoints(grip_centres).circle(p.scallop_r).extrude(height)\n\
+    \    bore = cq.Workplane('XY').circle((p.bolt_d+p.bore_allowance)/2).extrude(height)\n\
+    \    pocket = cq.Workplane('XY', origin=(0,0,p.shoulder_t)).polyline(profile).close().extrude(lead_z-p.shoulder_t)\n\
+    \    lead = (cq.Workplane('XY', origin=(0,0,lead_z)).polyline(profile).close()\n\
+    \            .workplane(offset=p.lead_h).polyline(mouth).close().loft(ruled=True))\n\
+    \    return body.cut(grip).cut(bore).cut(pocket.union(lead))"
+  print_orientation: Flat face with the round through-hole on the bed at z=0; open
+    hex socket up. No supports.
+  use_orientation: The flat face with the small round hole faces the work. The bolt
+    enters that face, threads through the nut, and can exit through the open hex face.
+hardware:
+- id: nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: seat
+  part: knob
+  feature: Recessed hex socket and far-side shoulder
+  relation: seats
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - nut_h
+  - socket_allowance
+  - nut_recess
+  - shoulder_t
+  check:
+    method: measure
+    ref: null
+    description: Nut seats flat on the shoulder with its top nominally 0.9 mm below
+      the mouth. It cannot pass through the round bore.
+- id: retention
+  part: knob
+  feature: Three interference ribs on alternate hex flats
+  relation: engages
+  hardware: nut
+  clearance_mm: null
+  params:
+  - socket_allowance
+  - rib_depth
+  - rib_width
+  - lead_h
+  - mouth_extra_af
+  check:
+    method: measure
+    ref: null
+    description: Thumb-press the actual nut fully home, invert the knob over a bench,
+      and tap it lightly. The nut must stay seated without glue.
+- id: passage
+  part: knob
+  feature: Coaxial round through-bore
+  relation: clears
+  hardware: null
+  clearance_mm: 0.6
+  params:
+  - bolt_d
+  - bore_allowance
+  check:
+    method: measure
+    ref: null
+    description: The actual M5 bolt slides through the plastic bore without binding
+      and threads by hand through the nut and out the other face. Clearance is diametral.
+manual:
+- n: '1'
+  text: Print in PLA at 0.2 mm layers, with the small round hole on the bed and the
+    hex socket facing up. Use four walls and no supports. Remove any loose strings
+    from the socket and bore.
+  parts:
+  - knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Set the knob flat on a bench, hex socket up. Align the nut with the six flats
+    and press it in squarely with your thumbs until it bottoms on the shoulder. The
+    top of the nut should sit below the rim. Do not hammer it or use the bolt to pull
+    it in.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null
+- n: '3'
+  text: Invert the knob over the bench and tap it lightly. The nut should stay seated.
+    If the nut will not seat by hand, reduce rib_depth by 0.05 mm and reprint; if
+    it seats but falls out, increase rib_depth by 0.05 mm and reprint.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null
+- n: '4'
+  text: With the small-hole face toward the work, start your M5 bolt from that side
+    and turn the knob by hand. Verify that the bolt threads freely and can emerge
+    past the nut. Tighten by hand only; this keeps the nut loaded against the solid
+    shoulder rather than relying on the press fit.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null

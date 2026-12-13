@@ -1,0 +1,393 @@
+task: tripod-plate
+note: You should 3D print the quick-release plate, but NOT the 1/4"-20 bolt. A 3D-printed
+  PLA 1/4"-20 screw has only a ~4.7 mm minor diameter and is prone to snapping along
+  layer lines under camera weight—potentially dropping the camera and leaving a broken
+  plastic stub stuck inside the camera's metal socket. Instead, this design pairs
+  a strong, support-free 38 mm Arca-Swiss PLA plate with your real metal 1/4"-20 bolt
+  salvaged from the webcam monitor mount (salvaged:webcam-mount-bolt). The plate prints
+  upside down (camera face dead-flat on the bed, 45-deg bevels self-supporting) with
+  an open 29 mm flared underside channel so your fingers can tighten the ~15 mm bolt
+  head while keeping it recessed 1.5 mm clear of the tripod clamp floor. Because the
+  bolt length (~10 mm) and camera socket depth are approximate, the design includes
+  a quick-print fit coupon (arca_fit_coupon) and an optional 1.0 mm spacer washer
+  (bolt_shim) in case the bolt bottoms out in a shallow ISO 1222 socket. Since only
+  rigid PLA is available (no rubber/TPU pad), tighten the bolt snugly and consider
+  a thin piece of matte tape on the top face if you need extra anti-twist friction.
+questions:
+- text: What style and width is the tripod head's quick-release clamp?
+  answer: jaws with angled lips, tightened by a knob; drops in from above; 38 mm plate
+    width
+- text: What are the dimensions of the salvaged 1/4-20 webcam-mount-bolt?
+  answer: about 15 mm head across, about 5 mm head height, about 10 mm length under
+    the head (1/4-20 thread)
+- text: What thread does the camera tripod socket use?
+  answer: 1/4-20 (standard camera tripod thread)
+- text: What is the exact depth of the camera's 1/4-20 tripod socket and approximate
+    camera weight?
+  answer: null
+- text: What is the exact height and length of the tripod clamp jaws?
+  answer: null
+params:
+  coupon_l:
+    value: 24
+    unit: mm
+    kind: design
+    source: design
+    note: Short coupon length to quickly verify dovetail clamp fit, bolt recess, and
+      camera thread engagement
+  bevel_h:
+    value: 4.5
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg Arca-Swiss dovetail bevel vertical height (tapers 38 mm down to 29
+      mm)
+  plate_l:
+    value: 50
+    unit: mm
+    kind: design
+    source: design
+    note: Standard PU-50 Arca-Swiss plate length giving 17.5 mm finger access front
+      and back of bolt head
+  bottom_land_h:
+    value: 1.4
+    unit: mm
+    kind: design
+    source: design
+    note: Vertical land below 45-deg bevel at full 38 mm width
+  camera_socket_min_depth:
+    value: 4.5
+    unit: mm
+    kind: world
+    source: datasheet
+    note: ISO 1222 minimum 1/4-20 camera tripod socket thread depth
+  bolt_major_d:
+    value: 6.35
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: 1/4-20 UNC nominal major diameter (0.25 in) for salvaged webcam-mount-bolt
+  thread_protrusion:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: Target 1/4-20 thread engagement above camera face (~4 full turns); sets
+      web_t = bolt_length - thread_protrusion
+  bolt_head_h:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: measured
+    note: Measured height of head of salvaged webcam-mount-bolt (~5 mm)
+  bolt_hole_clearance:
+    value: 0.45
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral clearance added to bolt_major_d for clean pass-through on 0.4
+      mm nozzle
+  bolt_length:
+    value: 10
+    unit: mm
+    kind: hardware
+    source: measured
+    note: Measured length under head of salvaged webcam-mount-bolt (~10 mm)
+  head_floor_clearance:
+    value: 1.5
+    unit: mm
+    kind: design
+    source: design
+    note: Clearance between bolt head and tripod clamp floor (also accommodates optional
+      1.0 mm shim with 0.5 mm spare)
+  clamp_plate_w:
+    value: 38
+    unit: mm
+    kind: world
+    source: measured
+    note: Measured tripod clamp plate width (Arca-Swiss 38 mm dovetail)
+  bolt_head_d:
+    value: 15
+    unit: mm
+    kind: hardware
+    source: measured
+    note: Measured diameter across head of salvaged webcam-mount-bolt (~15 mm)
+  rail_wall_t:
+    value: 4.5
+    unit: mm
+    kind: design
+    source: design
+    note: Constant wall thickness of each dovetail rail alongside the open bolt channel
+  bottom_chamfer:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg lead-in chamfer on bottom dovetail edges for smooth drop-in
+  hole_bed_chamfer:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Chamfer on bed-side bolt hole entry to prevent first-layer elephant foot
+      snagging threads
+  shim_t:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: Thickness of optional printed spacer washer if bolt bottoms out in a shallow
+      camera socket
+parts:
+- id: quick_release_plate
+  role: final
+  material: PLA
+  code: "def build(p):\n    web_t = p.bolt_length - p.thread_protrusion\n    pocket_depth\
+    \ = p.bolt_head_h + p.head_floor_clearance\n    plate_h = web_t + pocket_depth\n\
+    \    outer_hw = p.clamp_plate_w / 2.0\n    chamf = p.bottom_chamfer\n    land_h\
+    \ = p.bottom_land_h\n    bevel_h = p.bevel_h\n    neck_hw = outer_hw - bevel_h\n\
+    \n    z_land_top = plate_h - chamf\n    z_bevel_bot = z_land_top - land_h\n  \
+    \  z_bevel_top = z_bevel_bot - bevel_h\n\n    outer_hw_at_web = neck_hw + max(0.0,\
+    \ min(bevel_h, web_t - z_bevel_top))\n    inner_hw_floor = outer_hw_at_web - p.rail_wall_t\n\
+    \    inner_hw_open = outer_hw - p.rail_wall_t\n\n    pts = [\n        (-neck_hw,\
+    \ 0.0),\n        (neck_hw, 0.0),\n        (neck_hw, z_bevel_top),\n        (outer_hw,\
+    \ z_bevel_bot),\n        (outer_hw, z_land_top),\n        (outer_hw - chamf, plate_h),\n\
+    \        (inner_hw_open, plate_h),\n        (inner_hw_open, z_bevel_bot),\n  \
+    \      (inner_hw_floor, web_t),\n        (-inner_hw_floor, web_t),\n        (-inner_hw_open,\
+    \ z_bevel_bot),\n        (-inner_hw_open, plate_h),\n        (-outer_hw + chamf,\
+    \ plate_h),\n        (-outer_hw, z_land_top),\n        (-outer_hw, z_bevel_bot),\n\
+    \        (-neck_hw, z_bevel_top),\n    ]\n\n    body = (\n        cq.Workplane(\"\
+    XZ\")\n        .polyline(pts)\n        .close()\n        .extrude(p.plate_l /\
+    \ 2.0, both=True)\n    )\n\n    r = (p.bolt_major_d + p.bolt_hole_clearance) /\
+    \ 2.0\n    c = p.hole_bed_chamfer\n\n    hole = (\n        cq.Workplane(\"XY\"\
+    )\n        .workplane(offset=-0.5)\n        .circle(r)\n        .extrude(web_t\
+    \ + 1.0)\n    )\n    chamfer_cone = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.2)\n\
+    \        .circle(r + c + 0.2)\n        .workplane(offset=c + 0.2)\n        .circle(r)\n\
+    \        .loft()\n    )\n\n    return body.cut(hole).cut(chamfer_cone)\n"
+  print_orientation: Camera-mating top face flat on the bed (z = 0); open bolt channel
+    facing up (+Z)
+  use_orientation: Flipped 180 deg so the camera sits on the flat printed-bottom face
+    and the 38 mm dovetail drops into the tripod clamp
+- id: bolt_shim
+  role: final
+  material: PLA
+  code: "def build(p):\n    hole_d = p.bolt_major_d + p.bolt_hole_clearance\n    return\
+    \ (\n        cq.Workplane(\"XY\")\n        .circle(p.bolt_head_d / 2.0)\n    \
+    \    .circle(hole_d / 2.0)\n        .extrude(p.shim_t)\n    )\n"
+  print_orientation: Flat on the bed (z = 0)
+  use_orientation: Optional spacer placed flat under the bolt head on the channel
+    floor if the bolt bottoms out in a shallow camera socket
+- id: arca_fit_coupon
+  role: coupon
+  material: PLA
+  code: "def build(p):\n    web_t = p.bolt_length - p.thread_protrusion\n    pocket_depth\
+    \ = p.bolt_head_h + p.head_floor_clearance\n    plate_h = web_t + pocket_depth\n\
+    \    outer_hw = p.clamp_plate_w / 2.0\n    chamf = p.bottom_chamfer\n    land_h\
+    \ = p.bottom_land_h\n    bevel_h = p.bevel_h\n    neck_hw = outer_hw - bevel_h\n\
+    \n    z_land_top = plate_h - chamf\n    z_bevel_bot = z_land_top - land_h\n  \
+    \  z_bevel_top = z_bevel_bot - bevel_h\n\n    outer_hw_at_web = neck_hw + max(0.0,\
+    \ min(bevel_h, web_t - z_bevel_top))\n    inner_hw_floor = outer_hw_at_web - p.rail_wall_t\n\
+    \    inner_hw_open = outer_hw - p.rail_wall_t\n\n    pts = [\n        (-neck_hw,\
+    \ 0.0),\n        (neck_hw, 0.0),\n        (neck_hw, z_bevel_top),\n        (outer_hw,\
+    \ z_bevel_bot),\n        (outer_hw, z_land_top),\n        (outer_hw - chamf, plate_h),\n\
+    \        (inner_hw_open, plate_h),\n        (inner_hw_open, z_bevel_bot),\n  \
+    \      (inner_hw_floor, web_t),\n        (-inner_hw_floor, web_t),\n        (-inner_hw_open,\
+    \ z_bevel_bot),\n        (-inner_hw_open, plate_h),\n        (-outer_hw + chamf,\
+    \ plate_h),\n        (-outer_hw, z_land_top),\n        (-outer_hw, z_bevel_bot),\n\
+    \        (-neck_hw, z_bevel_top),\n    ]\n\n    body = (\n        cq.Workplane(\"\
+    XZ\")\n        .polyline(pts)\n        .close()\n        .extrude(p.coupon_l /\
+    \ 2.0, both=True)\n    )\n\n    r = (p.bolt_major_d + p.bolt_hole_clearance) /\
+    \ 2.0\n    c = p.hole_bed_chamfer\n\n    hole = (\n        cq.Workplane(\"XY\"\
+    )\n        .workplane(offset=-0.5)\n        .circle(r)\n        .extrude(web_t\
+    \ + 1.0)\n    )\n    chamfer_cone = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.2)\n\
+    \        .circle(r + c + 0.2)\n        .workplane(offset=c + 0.2)\n        .circle(r)\n\
+    \        .loft()\n    )\n\n    return body.cut(hole).cut(chamfer_cone)\n"
+  print_orientation: Camera-mating top face flat on the bed (z = 0); open bolt channel
+    facing up (+Z)
+  use_orientation: Flipped 180 deg to test tripod clamp fit, bolt head recess, and
+    camera thread depth before printing the full plate
+hardware:
+- id: cam_bolt
+  ref: salvaged:webcam-mount-bolt
+  qty: 1
+joints:
+- id: camera_mount_joint
+  fastener: cam_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - 5.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - -1.0
+  seats:
+  - part: quick_release_plate
+    feature: bolt_head_channel_floor
+    role: head_seat
+  - part: quick_release_plate
+    feature: bolt_clearance_hole
+    role: clearance
+  nut: null
+  external: camera 1/4-20 tripod socket
+criteria:
+- id: dovetail_clamp_engagement
+  part: quick_release_plate
+  feature: arca_dovetail_bevels
+  relation: engages
+  hardware: null
+  clearance_mm: 0.0
+  params:
+  - clamp_plate_w
+  - bevel_h
+  - bottom_land_h
+  - bottom_chamfer
+  check:
+    method: coupon
+    ref: arca_fit_coupon
+    description: Drop arca_fit_coupon into the tripod clamp from above and tighten
+      the knob firmly; verify the angled jaw lips grab the 45-deg bevels cleanly with
+      no rocking or pull-out and the top face sits above the jaws.
+- id: bolt_shank_clearance
+  part: quick_release_plate
+  feature: bolt_clearance_hole
+  relation: clears
+  hardware: cam_bolt
+  clearance_mm: 0.45
+  params:
+  - bolt_major_d
+  - bolt_hole_clearance
+  - hole_bed_chamfer
+  check:
+    method: coupon
+    ref: arca_fit_coupon
+    description: Pass salvaged webcam-mount-bolt through the 6.8 mm hole in arca_fit_coupon;
+      verify it drops through and rotates freely without binding.
+- id: bolt_head_recess_clearance
+  part: quick_release_plate
+  feature: bolt_head_channel
+  relation: contains
+  hardware: cam_bolt
+  clearance_mm: 1.5
+  params:
+  - bolt_head_d
+  - bolt_head_h
+  - head_floor_clearance
+  - rail_wall_t
+  - clamp_plate_w
+  - bevel_h
+  check:
+    method: coupon
+    ref: arca_fit_coupon
+    description: With cam_bolt seated on the channel floor of arca_fit_coupon, lay
+      a straightedge across the two bottom dovetail rails; the bolt head must stay
+      recessed below the rail feet (even with bolt_shim if used) and leave finger
+      room to tighten.
+- id: camera_thread_engagement
+  part: quick_release_plate
+  feature: camera_mating_face
+  relation: seats
+  hardware: cam_bolt
+  clearance_mm: null
+  params:
+  - bolt_length
+  - thread_protrusion
+  - camera_socket_min_depth
+  - shim_t
+  check:
+    method: coupon
+    ref: arca_fit_coupon
+    description: Thread cam_bolt gently by hand through arca_fit_coupon into the camera
+      1/4-20 socket; verify ~4 turns of engagement and firm clamping without bottoming
+      out. If it bottoms out before clamping tight, slip bolt_shim under the bolt
+      head and re-check.
+- id: shim_bolt_clearance
+  part: bolt_shim
+  feature: shim_bore
+  relation: clears
+  hardware: cam_bolt
+  clearance_mm: 0.45
+  params:
+  - bolt_major_d
+  - bolt_hole_clearance
+  - bolt_head_d
+  - shim_t
+  check:
+    method: measure
+    ref: null
+    description: Verify bolt_shim slides freely over the 1/4-20 bolt threads and sits
+      flat on the 20 mm wide channel floor if needed.
+manual:
+- n: '1'
+  text: Print arca_fit_coupon and bolt_shim first in PLA (0.2 mm layer height, 5 perimeters,
+    40-50% gyroid infill, no supports). Place arca_fit_coupon upside down with its
+    flat camera-mating face on the bed (z = 0) and the open bolt channel facing up.
+  parts:
+  - arca_fit_coupon
+  - bolt_shim
+  hardware: []
+  tool: Bambu Lab X1C
+- n: '2'
+  text: Without the camera attached, drop arca_fit_coupon into the tripod clamp from
+    above and tighten the clamp knob firmly. Tug and twist it to confirm the angled
+    jaws lock cleanly onto the 45-deg bevels without rocking or slipping, and check
+    that the flat top face sits proud of the clamp jaws so the camera base will clear
+    them.
+  parts:
+  - arca_fit_coupon
+  hardware: []
+  tool: null
+- n: '3'
+  text: Insert cam_bolt (the salvaged 1/4-20 webcam mount bolt) from the recessed
+    channel side through the 6.8 mm hole in arca_fit_coupon. Confirm the bolt spins
+    freely, your thumb and index finger can reach into the open channel to turn the
+    head, and a straightedge laid across the two bottom rails does not touch the bolt
+    head.
+  parts:
+  - arca_fit_coupon
+  hardware:
+  - cam_bolt
+  tool: null
+- n: '4'
+  text: Gently thread cam_bolt through arca_fit_coupon into your camera's 1/4-20 tripod
+    socket by hand (never force it). Confirm it engages solidly (~4 turns) and clamps
+    the coupon tight against the camera base without bottoming out. If the bolt stops
+    turning while the coupon is still loose, add bolt_shim onto cam_bolt under the
+    head and re-check both tight clamping and bottom rail clearance.
+  parts:
+  - arca_fit_coupon
+  - bolt_shim
+  hardware:
+  - cam_bolt
+  tool: null
+- n: '5'
+  text: Once the coupon checks pass, print quick_release_plate in PLA with the same
+    strong settings (0.2 mm layer height, 5 perimeters, 50% gyroid infill, no supports,
+    camera-mating face flat on the bed at z = 0).
+  parts:
+  - quick_release_plate
+  hardware: []
+  tool: Bambu Lab X1C
+- n: '6'
+  text: Attach quick_release_plate to the camera using cam_bolt (include bolt_shim
+    under the head only if Step 4 showed the bolt bottomed out without it). Square
+    the plate to the camera body and tighten cam_bolt snugly with your thumb and index
+    finger along the open bottom channel. Verify the bolt head remains recessed below
+    the two bottom rails.
+  parts:
+  - quick_release_plate
+  - bolt_shim
+  hardware:
+  - cam_bolt
+  tool: null
+- n: '7'
+  text: 'While supporting the camera with one hand, drop quick_release_plate into
+    the tripod clamp from above and tighten the clamp knob firmly. Gently test that
+    the plate does not rock or slide before releasing the camera. Treat this as a
+    temporary PLA part: avoid hot sun/cars and heavy unattended loads, and swap back
+    to the metal plate once found.'
+  parts:
+  - quick_release_plate
+  hardware:
+  - cam_bolt
+  tool: null

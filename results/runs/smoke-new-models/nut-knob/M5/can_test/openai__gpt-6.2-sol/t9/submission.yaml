@@ -1,0 +1,194 @@
+task: nut-knob/M5
+note: One-piece Ø30 × 11 mm scalloped PLA knob with a recessed ISO 4032 M5 nut. The
+  8.00 mm hex pocket matches the coupon that held the nut when inverted and shaken.
+  A solid shoulder around the Ø5.6 mm through-bore stops the nut from being pushed
+  through the back.
+questions: []
+params:
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal across flats of ISO 4032 M5 nut.
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal M5 screw major diameter.
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  seat_t:
+    value: 5.4
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  pocket_depth:
+    value: 5.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  pocket_af:
+    value: 8
+    unit: mm
+    kind: design
+    source: design
+    note: CAD across-flats setting selected from the successful 8.00 mm coupon; this
+      is not a measurement of the printed pocket.
+  lead_h:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  lead_af_extra:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  bolt_d_extra:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral clearance added to nominal M5 diameter.
+  scallop_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: ''
+  scallop_r:
+    value: 5.5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_center_r:
+    value: 18
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  rim_chamfer:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: knob
+  role: final
+  material: High-speed PLA (black)
+  code: "import math\n\ndef build(p):\n    h = p.seat_t + p.pocket_depth\n    body\
+    \ = cq.Workplane('XY').circle(p.knob_od/2).extrude(h).edges('%Circle').chamfer(p.rim_chamfer)\n\
+    \    points = [(p.scallop_center_r*math.cos(2*math.pi*i/p.scallop_count), p.scallop_center_r*math.sin(2*math.pi*i/p.scallop_count))\
+    \ for i in range(int(p.scallop_count))]\n    flutes = cq.Workplane('XY').pushPoints(points).circle(p.scallop_r).extrude(h,\
+    \ combine=False)\n    body = body.cut(flutes)\n    bore = cq.Workplane('XY').circle((p.bolt_d+p.bolt_d_extra)/2).extrude(h)\n\
+    \    af = p.pocket_af\n    well = cq.Workplane('XY', origin=(0,0,p.seat_t)).polygon(6,2*af/math.sqrt(3)).extrude(p.pocket_depth)\n\
+    \    lead = (cq.Workplane('XY', origin=(0,0,h-p.lead_h)).polygon(6,2*af/math.sqrt(3))\n\
+    \            .workplane(offset=p.lead_h).polygon(6,2*(af+p.lead_af_extra)/math.sqrt(3)).loft(ruled=True))\n\
+    \    return body.cut(bore).cut(well).cut(lead)"
+  print_orientation: Shoulder face at z=0 on the bed; nut pocket opens upward. No
+    supports.
+  use_orientation: Shoulder face toward the work; recessed nut pocket faces outward.
+    Start the bolt through the round bore on the shoulder side so tightening pulls
+    the nut against its seat.
+hardware:
+- id: nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: press-fit
+  part: knob
+  feature: Recessed hex pocket and lead-in
+  relation: contains
+  hardware: nut
+  clearance_mm: null
+  params:
+  - pocket_af
+  - nut_af
+  - nut_h
+  - pocket_depth
+  - lead_h
+  - lead_af_extra
+  check:
+    method: coupon
+    ref: fit-A-794
+    description: Coupon A was printed at 8.00 mm across flats. The nut pressed in
+      tightly and stayed in when inverted and shaken. Repeat on the finished knob;
+      the seated nut must lie below the rim.
+- id: nut-stop
+  part: knob
+  feature: Shoulder at bottom of hex pocket
+  relation: supports
+  hardware: nut
+  clearance_mm: null
+  params:
+  - seat_t
+  - bolt_d
+  - bolt_d_extra
+  - nut_af
+  check:
+    method: measure
+    ref: null
+    description: Confirm the nut bottoms on the shoulder and cannot pass through the
+      round opening.
+- id: bolt-passage
+  part: knob
+  feature: Axial through-bore
+  relation: clears
+  hardware: null
+  clearance_mm: null
+  params:
+  - bolt_d
+  - bolt_d_extra
+  check:
+    method: measure
+    ref: null
+    description: Before seating the nut, check that the intended M5 bolt slides freely
+      in the round bore. After seating the nut, run the bolt in from the shoulder
+      side and verify it can emerge at the pocket opening.
+manual:
+- n: '1'
+  text: Print one knob with the shoulder face down and the hex pocket up, at 0.2 mm
+    layers with no supports. Use the same slicer settings as the fit coupon. Let it
+    cool before fitting the nut.
+  parts:
+  - knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Check that your M5 bolt slides freely through the round bore. Line up the
+    flats of the nut with the pocket and press it squarely all the way to the shoulder
+    with your thumb. The nut should sit below the rim. Turn the knob over and give
+    it a gentle shake to check retention. No glue or hammer is needed.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null
+- n: '3'
+  text: Place the round-hole face toward the work and start the M5 bolt from that
+    side. If the bolt must protrude beyond the outer face, leave more than 11 mm of
+    usable threaded length projecting from the work. Tighten by hand only.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null

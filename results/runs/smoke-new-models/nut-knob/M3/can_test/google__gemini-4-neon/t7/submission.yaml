@@ -1,0 +1,283 @@
+task: nut-knob/M3
+note: Single-piece 20 mm scalloped M3 hand knob for PLA printing without supports.
+  The 5.70 mm across-flats hex pocket (nut_af + 0.20 mm) was empirically verified
+  on the user's Bambu Lab X1C via print_test coupon_af_570, giving a snug hand press-fit
+  that retains the ISO 4032 M3 nut even when inverted and shaken. Printing with the
+  hex pocket facing upward eliminates overhangs, bridging, and elephant's foot on
+  the press-fit pocket.
+questions: []
+params:
+  hole_bottom_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree lead-in chamfer at the bottom (z=0) mouth of the M3 through-hole
+      to counter elephant's foot
+  flute_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: Number of smooth grip lobes/scallops around the knob perimeter
+  bolt_hole_clearance:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral clearance added to M3 bolt diameter (3.5 mm CAD hole prints ~3.3
+      mm for smooth thread pass-through)
+  outer_chamfer:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree comfort bevel on top and bottom outer edges (self-supporting,
+      relieves elephant's foot)
+  bolt_d:
+    value: 3
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4762 M3 bolt nominal thread diameter
+  backing_t:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: Solid backing wall thickness below the hex nut pocket to stop nut push-through
+      and carry clamping load
+  pocket_extra_depth:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Extra pocket depth beyond nut height so the 2.4 mm nut sits 0.6 mm below
+      top face and 0.2 mm below the 0.4 mm lead-in chamfer
+  nut_pocket_clearance:
+    value: 0.2
+    unit: mm
+    kind: design
+    source: design
+    note: 'Across-flats clearance verified by print_test coupon_af_570 (5.70 mm AF:
+      snug hand press-fit, stays in inverted and shaken)'
+  nut_af:
+    value: 5.5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M3 hex nut nominal width across flats
+  knob_od:
+    value: 20
+    unit: mm
+    kind: world
+    source: asked
+    note: Requested outer diameter across lobes ('about 20 mm across')
+  flute_depth:
+    value: 1.4
+    unit: mm
+    kind: design
+    source: design
+    note: Peak-to-valley radial depth of the outer finger grip scallops
+  nut_h:
+    value: 2.4
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M3 hex nut nominal height
+  pocket_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree lead-in chamfer at mouth of hex pocket for easy hand insertion
+parts:
+- id: m3_hand_knob
+  role: final
+  material: PLA
+  code: "import math\n\ndef build(p):\n    od = p.knob_od\n    backing_t = p.backing_t\n\
+    \    pocket_depth = p.nut_h + p.pocket_extra_depth\n    total_h = backing_t +\
+    \ pocket_depth\n    bolt_hole_d = p.bolt_d + p.bolt_hole_clearance\n    pocket_af\
+    \ = p.nut_af + p.nut_pocket_clearance\n    pocket_chamfer = p.pocket_chamfer\n\
+    \    outer_chamfer = p.outer_chamfer\n    hole_chamfer = p.hole_bottom_chamfer\n\
+    \    flute_count = int(p.flute_count)\n    flute_depth = p.flute_depth\n\n   \
+    \ def lobe_pts(r_offset, n_pts=72):\n        r_mid = od / 2.0 - flute_depth /\
+    \ 2.0 - r_offset\n        amp = flute_depth / 2.0\n        pts = []\n        for\
+    \ i in range(n_pts):\n            ang = 2.0 * math.pi * i / n_pts\n          \
+    \  r = r_mid + amp * math.cos(flute_count * ang)\n            pts.append((r *\
+    \ math.cos(ang), r * math.sin(ang)))\n        return pts\n\n    # 1. Scalloped\
+    \ 6-lobe body with 45-deg top and bottom bevels (z=0 on bed)\n    part = (\n \
+    \       cq.Workplane(\"XY\")\n        .polyline(lobe_pts(outer_chamfer)).close()\n\
+    \        .workplane(offset=outer_chamfer)\n        .polyline(lobe_pts(0.0)).close()\n\
+    \        .workplane(offset=total_h - 2.0 * outer_chamfer)\n        .polyline(lobe_pts(0.0)).close()\n\
+    \        .workplane(offset=outer_chamfer)\n        .polyline(lobe_pts(outer_chamfer)).close()\n\
+    \        .loft(ruled=True, combine=True)\n    )\n\n    # 2. M3 bolt clearance\
+    \ through-hole\n    hole = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.5)\n\
+    \        .circle(bolt_hole_d / 2.0)\n        .extrude(total_h + 1.0)\n    )\n\
+    \    part = part.cut(hole)\n\n    # 3. Bottom 45-deg lead-in chamfer on through-hole\n\
+    \    hole_lead = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.5)\n\
+    \        .circle(bolt_hole_d / 2.0 + hole_chamfer + 0.5)\n        .workplane(offset=hole_chamfer\
+    \ + 0.5)\n        .circle(bolt_hole_d / 2.0)\n        .loft(combine=True)\n  \
+    \  )\n    part = part.cut(hole_lead)\n\n    # 4. Hex nut press-fit pocket from\
+    \ z=backing_t to z=total_h\n    circum_d = pocket_af / math.cos(math.pi / 6.0)\n\
+    \    hex_cut = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=backing_t)\n\
+    \        .polygon(6, circum_d)\n        .extrude(pocket_depth + 1.0)\n    )\n\
+    \    part = part.cut(hex_cut)\n\n    # 5. 45-deg lead-in chamfer at mouth of hex\
+    \ pocket\n    af_bot = pocket_af\n    af_top = pocket_af + 2.0 * (pocket_chamfer\
+    \ + 0.5)\n    d_bot = af_bot / math.cos(math.pi / 6.0)\n    d_top = af_top / math.cos(math.pi\
+    \ / 6.0)\n    lead_in = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=total_h\
+    \ - pocket_chamfer)\n        .polygon(6, d_bot)\n        .workplane(offset=pocket_chamfer\
+    \ + 0.5)\n        .polygon(6, d_top)\n        .loft(combine=True)\n    )\n   \
+    \ part = part.cut(lead_in)\n\n    return part\n"
+  print_orientation: Flat backing face (3.5 mm round hole side) on the build plate
+    (z=0), hex pocket opening upward at z=8.0 mm
+  use_orientation: Orient the flat backing face (z=0) toward the workpiece when clamping
+    so bolt tension pulls the captured M3 nut firmly against the 5.0 mm backing wall;
+    bolt passes through the nut and out the opposite side
+hardware:
+- id: m3_nut
+  ref: ISO 4032 M3
+  qty: 1
+- id: m3_bolt
+  ref: ISO 4762 M3x16
+  qty: 1
+joints:
+- id: j_knob_bolt
+  fastener: m3_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - 0.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: m3_hand_knob
+    feature: m3_through_hole
+    role: clearance
+  - part: m3_hand_knob
+    feature: m3_hex_nut_pocket
+    role: nut_pocket
+  nut: m3_nut
+  external: null
+criteria:
+- id: c_nut_press_fit
+  part: m3_hand_knob
+  feature: m3_hex_nut_pocket
+  relation: engages
+  hardware: m3_nut
+  clearance_mm: 0.2
+  params:
+  - nut_af
+  - nut_pocket_clearance
+  check:
+    method: coupon
+    ref: coupon_af_570
+    description: 'Verified via print_test coupon_af_570 (5.70 mm AF): ISO 4032 M3
+      nut presses in snugly by hand and stays retained when inverted and shaken, with
+      no glue.'
+- id: c_nut_fully_seated
+  part: m3_hand_knob
+  feature: m3_hex_nut_pocket
+  relation: contains
+  hardware: m3_nut
+  clearance_mm: 0.6
+  params:
+  - nut_h
+  - pocket_extra_depth
+  - pocket_chamfer
+  check:
+    method: measure
+    ref: null
+    description: Verify the seated nut sits fully inside the pocket (~0.6 mm below
+      the knob top face, fully within the 2.6 mm straight hex wall section below the
+      0.4 mm lead-in chamfer).
+- id: c_nut_stop_ledge
+  part: m3_hand_knob
+  feature: backing_wall_seat
+  relation: supports
+  hardware: m3_nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - bolt_d
+  - bolt_hole_clearance
+  - backing_t
+  check:
+    method: none
+    ref: null
+    description: 5.0 mm thick backing wall with 3.5 mm center hole provides ~1.0 mm
+      radial stop ledge under the 5.5 mm AF hex nut so it cannot be pushed out through
+      the far side.
+- id: c_bolt_passthrough
+  part: m3_hand_knob
+  feature: m3_through_hole
+  relation: clears
+  hardware: m3_bolt
+  clearance_mm: 0.5
+  params:
+  - bolt_d
+  - bolt_hole_clearance
+  - hole_bottom_chamfer
+  check:
+    method: measure
+    ref: null
+    description: Verify an M3 bolt threads through the seated nut and passes freely
+      out the 3.5 mm through-hole on the far side.
+- id: c_knob_ergonomics
+  part: m3_hand_knob
+  feature: outer_scalloped_grip
+  relation: supports
+  hardware: null
+  clearance_mm: null
+  params:
+  - knob_od
+  - flute_count
+  - flute_depth
+  - outer_chamfer
+  check:
+    method: none
+    ref: null
+    description: 20.0 mm outer diameter across lobes with 6 smooth 1.4 mm deep scallops
+      and 0.6 mm bevels for comfortable tool-free hand tightening.
+manual:
+- n: '1'
+  text: Print m3_hand_knob in PLA with the flat backing face (z = 0, the side with
+    the round 3.5 mm hole) on the build plate and the hex pocket opening upward. No
+    supports are needed. Use 0.2 mm layer height, 0.4 mm nozzle, and 3-4 perimeters
+    with at least 25% infill for strength.
+  parts:
+  - m3_hand_knob
+  hardware: []
+  tool: Bambu Lab X1C
+- n: '2'
+  text: Align the ISO 4032 M3 hex nut with the chamfered hex pocket on top of m3_hand_knob
+    and press it straight in firmly by hand (with your thumb or fingertip) until it
+    bottoms out against the backing wall, sitting fully recessed (~0.6 mm below the
+    top face). No glue is needed.
+  parts:
+  - m3_hand_knob
+  hardware:
+  - m3_nut
+  tool: null
+- n: '3'
+  text: Turn m3_hand_knob upside down and give it a gentle shake to confirm the nut
+    stays firmly retained inside the pocket.
+  parts:
+  - m3_hand_knob
+  hardware:
+  - m3_nut
+  tool: null
+- n: '4'
+  text: Thread the M3 bolt (any M3 bolt long enough to pass through the 8 mm knob,
+    e.g. ISO 4762 M3x16) through the nut and verify it passes freely out the other
+    side. When clamping against a workpiece, orient the flat backing face (opposite
+    the hex pocket) toward the workpiece so tightening pulls the nut firmly against
+    the 5.0 mm backing wall.
+  parts:
+  - m3_hand_knob
+  hardware:
+  - m3_bolt
+  - m3_nut
+  tool: null

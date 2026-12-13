@@ -1,0 +1,193 @@
+task: nut-knob/M5
+note: 'One-piece Ø30 mm M5 hand knob, 9.6 mm thick. Uses the tested 8.10 mm across-flats
+  hex pocket: the ISO 4032 M5 nut pressed in snugly by hand and stayed in during inversion
+  and shaking. The nut is nominally recessed 0.9 mm when seated. A solid shoulder
+  stops the nut from passing through the far side, while a central through-hole clears
+  the M5 bolt. No supports, glue, or additional retaining hardware.'
+questions: []
+params:
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 nominal hex across flats
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 nut height
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: M5 nominal thread major diameter; existing bolt length is application-dependent
+  pocket_af:
+    value: 8.1
+    unit: mm
+    kind: design
+    source: design
+    note: CAD dimension selected from the same-profile print test, not a measured
+      as-printed dimension
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  floor_t:
+    value: 4
+    unit: mm
+    kind: design
+    source: design
+    note: Axial thickness of the nut-stop shoulder
+  bolt_clear_d:
+    value: 5.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  pocket_depth:
+    value: 5.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  lead_h:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  lead_af_add:
+    value: 1.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  grip_cut_r:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  grip_center_r:
+    value: 17
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: m5-hand-knob
+  role: final
+  material: High-speed PLA, black
+  code: "import math\n\ndef build(p):\n    h = p.floor_t + p.pocket_depth\n    straight\
+    \ = p.pocket_depth - p.lead_h\n    b = cq.Workplane('XY').circle(p.knob_od/2).extrude(h)\n\
+    \    for j in range(6):\n        a = j*math.pi/3\n        c = cq.Workplane('XY').center(p.grip_center_r*math.cos(a),p.grip_center_r*math.sin(a)).circle(p.grip_cut_r).extrude(h)\n\
+    \        b = b.cut(c)\n    k = math.cos(math.pi/6)\n    af = p.pocket_af\n   \
+    \ hexwall = cq.Workplane('XY').workplane(offset=p.floor_t).polygon(6,af/k).extrude(p.pocket_depth)\n\
+    \    lead = (cq.Workplane('XY').workplane(offset=p.floor_t+straight).polygon(6,af/k).workplane(offset=p.lead_h).polygon(6,(af+p.lead_af_add)/k).loft(combine=False))\n\
+    \    bore = cq.Workplane('XY').circle(p.bolt_clear_d/2).extrude(h)\n    return\
+    \ b.cut(hexwall).cut(lead).cut(bore)"
+  print_orientation: Flat face with the small round hole at z=0 on the bed. Hex opening
+    faces up. No supports.
+  use_orientation: Press the nut in from the open hex face. For normal clamping on
+    a protruding bolt or stud, point the flat round-hole face toward the work and
+    keep the hex-pocket face outward.
+hardware:
+- id: nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: press-retention
+  part: m5-hand-knob
+  feature: 8.10 mm hex pocket with tapered mouth
+  relation: engages
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - pocket_af
+  - lead_h
+  - lead_af_add
+  check:
+    method: coupon
+    ref: m5-fit-row
+    description: 8.10 mm candidate accepted the nut with a snug push and retained
+      it upside down under shaking. Repeat on the final part.
+- id: nut-recess
+  part: m5-hand-knob
+  feature: Recessed hex seat
+  relation: contains
+  hardware: nut
+  clearance_mm: 0.9
+  params:
+  - pocket_depth
+  - nut_h
+  check:
+    method: measure
+    ref: null
+    description: Seat the nut flat and verify its top is below the pocket rim; 0.9
+      mm is the nominal recess.
+- id: nut-stop
+  part: m5-hand-knob
+  feature: Shoulder around the circular through-hole
+  relation: supports
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - floor_t
+  - bolt_clear_d
+  check:
+    method: measure
+    ref: null
+    description: Verify the nut bottoms against the shoulder. The 5.6 mm bore is smaller
+      than the nut across flats, so the nut cannot pass through to the flat side.
+- id: bolt-passage
+  part: m5-hand-knob
+  feature: Coaxial circular through-hole
+  relation: clears
+  hardware: null
+  clearance_mm: 0.6
+  params:
+  - bolt_d
+  - bolt_clear_d
+  check:
+    method: measure
+    ref: null
+    description: With the nut seated, hand-thread the existing M5 bolt through the
+      nut and confirm it continues through the round opening without rubbing. 0.6
+      mm is nominal diametral clearance.
+manual:
+- n: '1'
+  text: Print flat, small round hole down and hex opening up, in high-speed PLA at
+    0.20 mm layers with the 0.4 mm nozzle. Use the same slicer settings as the fit
+    test; leave supports off.
+  parts:
+  - m5-hand-knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Align the nut flats with the hex opening and press the nut straight in with
+    your thumb until it bottoms on the shoulder. The nut should sit entirely below
+    the rim. Turn the knob upside down and shake it gently over a tray to check retention.
+    Do not hammer it in or use glue.
+  parts:
+  - m5-hand-knob
+  hardware:
+  - nut
+  tool: null
+- n: '3'
+  text: Hand-thread your existing M5 bolt through to check that it can emerge from
+    the opposite face. In service, keep the round-hole face against the work so tightening
+    pulls the nut into the shoulder, not toward the pocket opening. Use a bolt with
+    enough usable thread to engage the full nut, and tighten by hand only.
+  parts:
+  - m5-hand-knob
+  hardware:
+  - nut
+  tool: null

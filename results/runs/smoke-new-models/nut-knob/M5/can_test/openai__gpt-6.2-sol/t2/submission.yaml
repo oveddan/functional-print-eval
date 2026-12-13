@@ -1,0 +1,202 @@
+task: nut-knob/M5
+note: One-piece 30 mm hand knob with a support-free print orientation. The 8.10 mm
+  hex pocket was the easiest tested fit reported to keep the nut in place when inverted
+  and shaken. The nut bottoms on a solid shoulder around the 5.8 mm through-bore,
+  so tightening loads the shoulder rather than relying on the press fit.
+questions: []
+params:
+  outer_diameter:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: Nominal maximum across the grip lobes; user asked for about 30 mm.
+  grip_lobes:
+    value: 8
+    unit: count
+    kind: design
+    source: design
+    note: ''
+  grip_depth:
+    value: 1.7
+    unit: mm
+    kind: design
+    source: design
+    note: Radial dip from each lobe crest to valley.
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal ISO 4032 M5 width across flats; actual nut not measured.
+  nut_height:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  pocket_af:
+    value: 8.1
+    unit: mm
+    kind: design
+    source: design
+    note: 'Selected from the printed test: snug hand insertion, retained when inverted
+      and shaken.'
+  nut_recess:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  seat_thickness:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  entry_chamfer:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Axial height and increase per flat at the mouth; same as the fit coupon.
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  bolt_bore_allowance:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral CAD clearance.
+  test_bolt_length:
+    value: 20
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Under-head length of listed verification bolt, not a requirement for the
+      user's assembly.
+parts:
+- id: knob
+  role: final
+  material: High-speed PLA, black
+  code: "import math\n\ndef build(p):\n    h = p.seat_thickness + p.nut_height + p.nut_recess\n\
+    \    c = p.entry_chamfer\n    lobes = int(p.grip_lobes)\n    samples = 12 * lobes\n\
+    \    pts = []\n    for i in range(samples):\n        a = 2 * math.pi * i / samples\n\
+    \        r = p.outer_diameter / 2 - p.grip_depth * (1 - math.cos(lobes*a)) / 2\n\
+    \        pts.append(cq.Vector(r*math.cos(a), r*math.sin(a), 0))\n    outline =\
+    \ cq.Wire.assembleEdges([cq.Edge.makeSpline(pts, periodic=True)])\n    blank =\
+    \ cq.Workplane('XY').newObject([cq.Solid.extrudeLinear(outline, [], cq.Vector(0,\
+    \ 0, h))])\n    bore = cq.Workplane('XY').circle((p.bolt_d + p.bolt_bore_allowance)\
+    \ / 2).extrude(h)\n    k = 1 / math.cos(math.pi / 6)\n    pocket = cq.Workplane('XY',\
+    \ origin=(0, 0, p.seat_thickness)).polygon(6, p.pocket_af*k).extrude(h-p.seat_thickness)\n\
+    \    lead = cq.Workplane('XY', origin=(0, 0, h-c)).polygon(6, p.pocket_af*k).workplane(offset=c).polygon(6,\
+    \ (p.pocket_af+2*c)*k).loft()\n    return blank.cut(bore).cut(pocket).cut(lead)\n"
+  print_orientation: Flat round-hole face on the bed at z=0. Hex pocket faces up.
+    Print with a 0.4 mm nozzle, 0.2 mm layers, four wall loops, and no supports. Match
+    the successful coupon's material and XY compensation settings.
+  use_orientation: Round-hole face toward the workpiece and the bolt's incoming end.
+    Recessed hex nut faces outward; the bolt tip exits on the hex-pocket side.
+hardware:
+- id: nut
+  ref: ISO 4032 M5
+  qty: 1
+- id: test-bolt
+  ref: ISO 4762 M5x20
+  qty: 1
+joints: []
+criteria:
+- id: nut-retention
+  part: knob
+  feature: Chamfered 8.10 mm hex press pocket
+  relation: engages
+  hardware: nut
+  clearance_mm: null
+  params:
+  - pocket_af
+  - nut_af
+  - entry_chamfer
+  check:
+    method: coupon
+    ref: fit-strip
+    description: 8.10 mm insertion was reported snug and retained the nut inverted
+      and shaken. Repeat by hand on the finished knob.
+- id: nut-recess
+  part: knob
+  feature: Hex pocket depth
+  relation: contains
+  hardware: nut
+  clearance_mm: null
+  params:
+  - nut_height
+  - nut_recess
+  check:
+    method: measure
+    ref: null
+    description: When seated, the nut top is below the surrounding outer face (0.5
+      mm nominal).
+- id: nut-stop
+  part: knob
+  feature: Shoulder between hex pocket and round bore
+  relation: supports
+  hardware: nut
+  clearance_mm: null
+  params:
+  - seat_thickness
+  - nut_af
+  - bolt_d
+  - bolt_bore_allowance
+  check:
+    method: none
+    ref: null
+    description: The 5.8 mm bore is smaller than the nut's width across flats, leaving
+      a bearing shoulder to stop it from passing through.
+- id: bolt-pass
+  part: knob
+  feature: Centered straight clearance bore
+  relation: clears
+  hardware: test-bolt
+  clearance_mm: 0.4
+  params:
+  - bolt_d
+  - bolt_bore_allowance
+  check:
+    method: measure
+    ref: null
+    description: Verify the screw slides through the bare round bore freely and can
+      be threaded through the seated nut until its tip emerges.
+manual:
+- n: '1'
+  text: Print the knob flat with the hex pocket up and no supports. Remove any loose
+    strings or first-layer flash at the round hole. Check that the M5 bolt slides
+    freely through the bare bore.
+  parts:
+  - knob
+  hardware:
+  - test-bolt
+  tool: null
+- n: '2'
+  text: Align the nut flats with the pocket and press it in squarely with your thumbs
+    until it bottoms on the shoulder. Its top must be below the knob face. Invert
+    and lightly shake the knob to confirm retention. Do not hammer the nut or use
+    glue.
+  parts:
+  - knob
+  hardware:
+  - nut
+  tool: null
+- n: '3'
+  text: Offer the round-hole face to the workpiece. Start the knob on the protruding
+    M5 threads by hand and turn the outer grip to tighten. To have the tip emerge,
+    the bolt must project more than 10.2 mm beyond the workpiece; check there is space
+    for that tip. The listed M5×20 screw is a verification bolt only; use your existing
+    M5 bolt if it reaches.
+  parts:
+  - knob
+  hardware:
+  - nut
+  - test-bolt
+  tool: null

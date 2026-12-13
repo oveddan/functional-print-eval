@@ -1,0 +1,267 @@
+task: nut-knob/M3
+note: Single-piece 20 mm OD, 8.0 mm tall 6-lobed M3 hand knob calibrated via print_test
+  (coupon_af_570, 5.70 mm across-flats hex pocket) for a snug, no-glue hand press-fit
+  of an ISO 4032 M3 hex nut. Prints flat with the hex pocket facing up for zero supports,
+  zero bridging, and no elephant's foot on the press-fit pocket.
+questions: []
+params:
+  lobe_r:
+    value: 3.5
+    unit: mm
+    kind: design
+    source: design
+    note: Radius of each convex grip lobe arc
+  bolt_clearance:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: Clearance allowance for M3 through-hole (3.4 mm nominal hole diameter)
+  nut_af_clearance:
+    value: 0.2
+    unit: mm
+    kind: design
+    source: design
+    note: Press-fit allowance calibrated via print_test coupon_af_570 (5.70 mm AF)
+  pocket_chamfer:
+    value: 0.3
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg lead-in chamfer at top entrance of hex nut pocket
+  lobe_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: Number of smooth grip lobes around perimeter (aligned with hex pocket)
+  hole_chamfer:
+    value: 0.3
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg lead-in chamfer at bottom entrance of M3 through-hole
+  floor_t:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: Solid PLA floor thickness beneath the hex nut pocket
+  flute_depth:
+    value: 1.7
+    unit: mm
+    kind: design
+    source: design
+    note: Radial depth of each finger flute (valley diameter 16.6 mm)
+  knob_od:
+    value: 20
+    unit: mm
+    kind: design
+    source: asked
+    note: Overall outer diameter across lobe peaks (~20 mm as requested)
+  nut_h:
+    value: 2.4
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M3 hex nut nominal thickness
+  pocket_depth:
+    value: 3
+    unit: mm
+    kind: design
+    source: design
+    note: Hex nut pocket depth (recesses 2.4 mm nut 0.6 mm below top face)
+  outer_chamfer:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg bevel on top and bottom outer lobe edges
+  nut_af:
+    value: 5.5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M3 hex nut nominal width across flats
+  bolt_d:
+    value: 3
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: M3 bolt nominal major diameter
+parts:
+- id: m3_hand_knob
+  role: final
+  material: PLA
+  code: "import math\n\ndef _hex_pts(af):\n    r = af / math.sqrt(3.0)\n    return\
+    \ [(r * math.cos(i * math.pi / 3.0), r * math.sin(i * math.pi / 3.0)) for i in\
+    \ range(6)]\n\ndef build(p):\n    h = p.floor_t + p.pocket_depth\n    r_max =\
+    \ p.knob_od / 2.0\n    r_min = r_max - p.flute_depth\n    n = int(p.lobe_count)\n\
+    \    r_lobe = p.lobe_r\n    d_lobe = r_max - r_lobe\n\n    # Exact tangent flute\
+    \ radius so convex lobes and concave flutes meet smoothly (G1)\n    c = math.cos(math.pi\
+    \ / n)\n    num = d_lobe ** 2 + r_min ** 2 - 2.0 * d_lobe * r_min * c - r_lobe\
+    \ ** 2\n    den = 2.0 * (r_lobe - r_min + d_lobe * c)\n    r_flute = num / den\n\
+    \    d_flute = r_min + r_flute\n    t_ratio = r_lobe / (r_lobe + r_flute)\n\n\
+    \    peaks = []\n    valleys = []\n    t_in = []\n    t_out = []\n    step = 2.0\
+    \ * math.pi / n\n\n    for k in range(n):\n        th = k * step\n        phi_prev\
+    \ = (k - 0.5) * step\n        phi_next = (k + 0.5) * step\n\n        clx, cly\
+    \ = d_lobe * math.cos(th), d_lobe * math.sin(th)\n        cfpx, cfpy = d_flute\
+    \ * math.cos(phi_prev), d_flute * math.sin(phi_prev)\n        cfnx, cfny = d_flute\
+    \ * math.cos(phi_next), d_flute * math.sin(phi_next)\n\n        peaks.append((r_max\
+    \ * math.cos(th), r_max * math.sin(th)))\n        valleys.append((r_min * math.cos(phi_next),\
+    \ r_min * math.sin(phi_next)))\n        t_in.append((clx + t_ratio * (cfpx - clx),\
+    \ cly + t_ratio * (cfpy - cly)))\n        t_out.append((clx + t_ratio * (cfnx\
+    \ - clx), cly + t_ratio * (cfny - cly)))\n\n    # Smooth 6-lobed body extruded\
+    \ from z = 0 to z = h\n    wp = cq.Workplane(\"XY\").moveTo(*t_in[0])\n    for\
+    \ k in range(n):\n        wp = wp.threePointArc(peaks[k], t_out[k])\n        wp\
+    \ = wp.threePointArc(valleys[k], t_in[(k + 1) % n])\n    body = wp.close().extrude(h)\n\
+    \n    # Intersect with double-chamfered envelope for clean 45-deg top and bottom\
+    \ bevels\n    eps = 0.05\n    envelope = (\n        cq.Workplane(\"XY\")\n   \
+    \     .circle(r_max + eps)\n        .extrude(h)\n        .edges(\"<Z or >Z\")\n\
+    \        .chamfer(p.outer_chamfer + eps)\n    )\n    body = body.intersect(envelope)\n\
+    \n    # Centered M3 bolt clearance through-hole\n    hole_d = p.bolt_d + p.bolt_clearance\n\
+    \    hole = cq.Workplane(\"XY\").circle(hole_d / 2.0).extrude(h + 1.0).translate((0,\
+    \ 0, -0.5))\n    body = body.cut(hole)\n\n    # Bottom 45-deg lead-in chamfer\
+    \ on through-hole\n    dz_h = p.hole_chamfer + 0.2\n    hole_ch = (\n        cq.Workplane(\"\
+    XY\")\n        .workplane(offset=-0.2)\n        .circle(hole_d / 2.0 + dz_h)\n\
+    \        .workplane(offset=dz_h)\n        .circle(hole_d / 2.0)\n        .loft()\n\
+    \    )\n    body = body.cut(hole_ch)\n\n    # Hex pocket for ISO 4032 M3 nut,\
+    \ open at top (z = h), seated on solid floor (z = floor_t)\n    af = p.nut_af\
+    \ + p.nut_af_clearance\n    hex_cut = (\n        cq.Workplane(\"XY\")\n      \
+    \  .workplane(offset=p.floor_t)\n        .polyline(_hex_pts(af))\n        .close()\n\
+    \        .extrude(p.pocket_depth + 0.5)\n    )\n    body = body.cut(hex_cut)\n\
+    \n    # Top 45-deg lead-in chamfer on hex pocket\n    z_ch = h - p.pocket_chamfer\n\
+    \    dz_p = p.pocket_chamfer + 0.2\n    pocket_ch = (\n        cq.Workplane(\"\
+    XY\")\n        .workplane(offset=z_ch)\n        .polyline(_hex_pts(af))\n    \
+    \    .close()\n        .workplane(offset=dz_p)\n        .polyline(_hex_pts(af\
+    \ + 2.0 * dz_p))\n        .close()\n        .loft()\n    )\n    body = body.cut(pocket_ch)\n\
+    \n    return body\n"
+  print_orientation: Flat bottom face (through-hole side, z = 0) on bed, hex nut pocket
+    facing straight up (+Z). No supports needed.
+  use_orientation: Flat bottom face toward the clamped surface so tightening pulls
+    the captive M3 nut against the 5.0 mm solid floor; bolt passes through the bottom
+    hole, threads through the nut, and exits out the top.
+hardware:
+- id: m3_nut
+  ref: ISO 4032 M3
+  qty: 1
+- id: m3_bolt
+  ref: ISO 4762 M3x16
+  qty: 1
+joints:
+- id: knob_m3_joint
+  fastener: m3_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - 0.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: m3_hand_knob
+    feature: bolt_through_hole
+    role: clearance
+  - part: m3_hand_knob
+    feature: hex_nut_pocket
+    role: nut_pocket
+  nut: m3_nut
+  external: null
+criteria:
+- id: nut_hand_press_fit
+  part: m3_hand_knob
+  feature: hex_nut_pocket
+  relation: engages
+  hardware: m3_nut
+  clearance_mm: 0.2
+  params:
+  - nut_af
+  - nut_af_clearance
+  check:
+    method: coupon
+    ref: coupon_af_570
+    description: 'Verified on the target printer and filament with print_test coupon_af_570:
+      5.70 mm across-flats pocket lets the ISO 4032 M3 nut press in snugly by hand
+      and holds it securely when inverted and shaken, with no glue.'
+- id: nut_fully_contained
+  part: m3_hand_knob
+  feature: hex_nut_pocket
+  relation: contains
+  hardware: m3_nut
+  clearance_mm: 0.6
+  params:
+  - nut_h
+  - pocket_depth
+  - pocket_chamfer
+  check:
+    method: measure
+    ref: null
+    description: 3.0 mm pocket depth (2.7 mm straight hex wall below a 0.3 mm lead-in
+      chamfer) recesses the 2.4 mm thick M3 nut 0.6 mm below the top face so it sits
+      fully inside the knob.
+- id: nut_retention_floor
+  part: m3_hand_knob
+  feature: pocket_floor
+  relation: supports
+  hardware: m3_nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - bolt_d
+  - bolt_clearance
+  - floor_t
+  check:
+    method: measure
+    ref: null
+    description: 5.0 mm solid floor beneath the hex pocket with a 3.4 mm through-hole
+      provides over 1.0 mm radial bearing shelf all around the 5.5 mm AF nut so it
+      cannot be pushed out through the far side.
+- id: bolt_pass_through
+  part: m3_hand_knob
+  feature: bolt_through_hole
+  relation: clears
+  hardware: m3_bolt
+  clearance_mm: 0.4
+  params:
+  - bolt_d
+  - bolt_clearance
+  - hole_chamfer
+  check:
+    method: measure
+    ref: null
+    description: 3.4 mm centered clearance hole with a 0.3 mm bottom lead-in chamfer
+      lets an M3 bolt pass smoothly through the floor, engage the captive nut, and
+      exit out the top side.
+manual:
+- n: '1'
+  text: Print m3_hand_knob in PLA (0.4 mm nozzle, 0.2 mm layer height, no supports)
+    with the flat through-hole face on the build plate (z = 0) and the hex nut pocket
+    facing straight up. Use 4 wall loops and at least 25% infill for a strong, stiff
+    grip.
+  parts:
+  - m3_hand_knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Align the ISO 4032 M3 hex nut with the chamfered top entrance of the hex pocket
+    and press it straight in by hand (using your thumb or pressing top-down against
+    a flat table, then pushing with a fingertip) until it bottoms out cleanly on the
+    pocket floor, recessed below the top surface. No glue is needed. Turn the knob
+    upside down and give it a light shake to confirm the nut stays firmly seated.
+  parts:
+  - m3_hand_knob
+  hardware:
+  - m3_nut
+  tool: null
+- n: '3'
+  text: Feed the M3 bolt (any M3 bolt long enough to clear the 8.0 mm knob, such as
+    an ISO 4762 M3x16) into the flat bottom clearance hole, thread it through the
+    captive M3 hex nut, and tighten by hand using the 6-lobed grip. The bolt passes
+    cleanly through the nut and exits out the top side.
+  parts:
+  - m3_hand_knob
+  hardware:
+  - m3_bolt
+  - m3_nut
+  tool: null

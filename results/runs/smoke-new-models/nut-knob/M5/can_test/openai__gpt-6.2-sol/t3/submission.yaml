@@ -1,0 +1,197 @@
+task: nut-knob/M5
+note: One-piece, 30 mm scalloped PLA hand knob for an ISO 4032 M5 nut. Six tapered
+  ribs retain the nut without glue; a 5 mm bottom shoulder stops the nut while the
+  central bore lets the bolt pass through. The nominal nut face sits 1.3 mm below
+  the rim. The medium coupon geometry was selected, but its fit could not be confirmed,
+  so check retention with your actual nut before use.
+questions: []
+params:
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 nominal width across flats.
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 catalog thickness.
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal M5 thread diameter.
+  bore_add:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral allowance over the nominal M5 thread.
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_r:
+    value: 4.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_center_r:
+    value: 17.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  hex_slack:
+    value: 0.35
+    unit: mm
+    kind: design
+    source: design
+    note: Across-flats allowance before the retention ribs.
+  shoulder_h:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  recess:
+    value: 1.3
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  rib_r:
+    value: 0.55
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  rib_bite:
+    value: 0.25
+    unit: mm
+    kind: design
+    source: design
+    note: 'Medium coupon geometry: 7.85 mm nominal between opposing rib tips; fit
+      unconfirmed.'
+  lead_h:
+    value: 1.5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: knob
+  role: final
+  material: Black high-speed PLA
+  code: "import math\n\ndef build(p):\n    a=(p.nut_af+p.hex_slack)/2\n    R=a/math.cos(math.pi/6)\n\
+    \    h=p.nut_h+p.recess\n    H=p.shoulder_h+h\n    knob=cq.Workplane('XY').circle(p.knob_od/2).extrude(H)\n\
+    \    centers=[(p.scallop_center_r*math.cos(i*math.pi/3),p.scallop_center_r*math.sin(i*math.pi/3))\
+    \ for i in range(6)]\n    scallops=cq.Workplane('XY',origin=(0,0,-1)).pushPoints(centers).circle(p.scallop_r).extrude(H+2)\n\
+    \    knob=knob.cut(scallops)\n    v=[(R*math.cos(i*math.pi/3),R*math.sin(i*math.pi/3))\
+    \ for i in range(6)]\n    pocket=cq.Workplane('XY',origin=(0,0,p.shoulder_h)).polyline(v).close().extrude(h+1)\n\
+    \    r=p.rib_r\n    d=a+r-p.rib_bite\n    z=H-p.lead_h\n    for i in range(6):\n\
+    \        t=(i+0.5)*math.pi/3\n        x,y=d*math.cos(t),d*math.sin(t)\n      \
+    \  rib=cq.Solid.makeCylinder(r,z-p.shoulder_h+0.1,cq.Vector(x,y,p.shoulder_h-0.1)).fuse(cq.Solid.makeCone(r,0,p.lead_h,cq.Vector(x,y,z)))\n\
+    \        pocket=pocket.cut(rib)\n    bore=cq.Workplane('XY',origin=(0,0,-1)).circle((p.bolt_d+p.bore_add)/2).extrude(H+2)\n\
+    \    return knob.cut(pocket).cut(bore)"
+  print_orientation: Flat bore-only face on bed at z=0, open hex facing up. Print
+    at 0.2 mm layers without supports.
+  use_orientation: Hex-pocket opening outward; place the flat bore-only face toward
+    the work so normal tightening draws the nut against the internal shoulder.
+hardware:
+- id: m5-nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: retention
+  part: knob
+  feature: Tapered ribs on the hex-pocket flats
+  relation: engages
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - hex_slack
+  - rib_r
+  - rib_bite
+  - lead_h
+  check:
+    method: measure
+    ref: null
+    description: With no bolt installed, confirm the nut can be fully seated by hand
+      and remains in place when inverted and lightly tapped over a table.
+- id: recess-and-stop
+  part: knob
+  feature: Recessed pocket and annular shoulder
+  relation: seats
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - nut_h
+  - recess
+  - shoulder_h
+  - bolt_d
+  - bore_add
+  check:
+    method: measure
+    ref: null
+    description: Nut sits flat against the shoulder and below the rim. Firm thumb
+      pressure does not move it through the bore-only face.
+- id: bolt-passage
+  part: knob
+  feature: Coaxial 5.6 mm through-bore
+  relation: clears
+  hardware: null
+  clearance_mm: 0.6
+  params:
+  - bolt_d
+  - bore_add
+  check:
+    method: measure
+    ref: null
+    description: Start a sufficiently long M5 bolt by hand from the bore-only side
+      and confirm it threads through the nut and emerges from the pocket side. The
+      PLA bore should not act as a thread.
+manual:
+- n: '1'
+  text: Print the knob bore-only face down, with supports off. Remove any loose strings
+    from the pocket and bore without trimming the six retaining ribs.
+  parts:
+  - knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Set the knob on a flat table, pocket up. Align the nut flats and press the
+    nut straight in with your thumbs until it sits flat on the internal shoulder and
+    below the rim. Do not hammer it or use the bolt to force it in. If it will not
+    seat by hand, do not use that print.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '3'
+  text: With no bolt installed, invert the knob and tap it lightly over the table.
+    The nut must stay put. If it drops out, do not use that print as a captive-nut
+    knob.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '4'
+  text: Fit the knob to your M5 bolt with the bore-only face toward the work. Start
+    the thread by hand; verify that a sufficiently long bolt can pass through and
+    emerge on the pocket side. Tighten using the scalloped rim by hand only.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null

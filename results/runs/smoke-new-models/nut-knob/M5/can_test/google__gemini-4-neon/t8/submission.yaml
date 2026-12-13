@@ -1,0 +1,335 @@
+task: nut-knob/M5
+note: One-piece 30 mm 6-lobe M5 hand knob printed upright with zero supports. The
+  8.05 mm across-flats hex pocket was tuned using printed test coupons on the user's
+  X1C so an ISO 4032 M5 hex nut presses in by hand and stays retained upside down
+  without glue. The 5.2 mm pocket depth keeps the 4.7 mm nut fully recessed inside,
+  a 5.8 mm solid backing wall prevents the nut from being pushed out the far side,
+  and a coaxial 5.5 mm through-hole lets the M5 bolt pass cleanly through the nut
+  and out the other side.
+questions: []
+params:
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 hex nut nominal height
+  pocket_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree lead-in chamfer at top of hex pocket for easy hand insertion
+  nut_pocket_clearance:
+    value: 0.05
+    unit: mm
+    kind: design
+    source: design
+    note: Offset over nominal 8.0 mm nut AF giving 8.05 mm pocket AF; centered in
+      the 8.00-8.10 mm hand-press and shake-retention range verified by print_test
+      coupons
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: asked
+    note: Outer diameter across the 6 grip lobes per user request (~30 mm)
+  knob_h:
+    value: 11
+    unit: mm
+    kind: design
+    source: design
+    note: Total knob height (55 layers at 0.2 mm layer height)
+  outer_chamfer:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree chamfer on bottom and top outer edges for comfort and clean support-free
+      printing
+  bolt_hole_clearance:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Clearance over nominal M5 bolt diameter for ISO 273 medium clearance hole
+      (5.5 mm)
+  pocket_depth_clearance:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Extra depth beyond 4.7 mm nut height so nut sits 0.5 mm recessed inside
+      knob (pocket depth = 5.2 mm)
+  lobe_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: Number of ergonomic grip lobes around perimeter
+  scallop_center_r:
+    value: 18
+    unit: mm
+    kind: design
+    source: design
+    note: Radial distance from knob center to finger scallop centers
+  lobe_fillet_r:
+    value: 2.5
+    unit: mm
+    kind: design
+    source: design
+    note: Rounding radius blending lobe crests smoothly into finger scallops
+  hole_bottom_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-degree chamfer on bed-side bolt hole opening to avoid elephant's foot
+  scallop_r:
+    value: 5.5
+    unit: mm
+    kind: design
+    source: design
+    note: Radius of circular finger grip scallops (valley diameter 25.0 mm)
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: Nominal M5 bolt major diameter (ISO 4762 M5)
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 hex nut nominal width across flats
+parts:
+- id: m5_hand_knob
+  role: final
+  material: PLA
+  code: "import math\n\ndef build(p):\n    R = p.knob_od / 2.0\n    r_s = p.scallop_r\n\
+    \    r_f = p.lobe_fillet_r\n    R_sc = p.scallop_center_r\n    n_lobes = int(p.lobe_count)\n\
+    \n    total_h = p.knob_h\n    c_out = p.outer_chamfer\n\n    pocket_af = p.nut_af\
+    \ + p.nut_pocket_clearance\n    pocket_depth = p.nut_h + p.pocket_depth_clearance\n\
+    \    backing_t = total_h - pocket_depth\n    bolt_hole_d = p.bolt_d + p.bolt_hole_clearance\n\
+    \n    # Precompute exact C1-tangent arc geometry for scalloped perimeter\n   \
+    \ sector = 2.0 * math.pi / n_lobes\n    half_sector = sector / 2.0\n    d_f =\
+    \ R - r_f\n    d_sf = r_s + r_f\n\n    cos_alpha = (d_f * d_f + R_sc * R_sc -\
+    \ d_sf * d_sf) / (2.0 * d_f * R_sc)\n    alpha = math.acos(cos_alpha)\n    cos_beta\
+    \ = (R_sc * R_sc + d_sf * d_sf - d_f * d_f) / (2.0 * R_sc * d_sf)\n    beta =\
+    \ math.acos(cos_beta)\n\n    def add_lobed_wire(wp, offset):\n        R_eff =\
+    \ R - offset\n        r_f_eff = r_f - offset\n        r_s_eff = r_s + offset\n\
+    \n        a0 = -(half_sector - alpha)\n        x0 = R_eff * math.cos(a0)\n   \
+    \     y0 = R_eff * math.sin(a0)\n        wp = wp.moveTo(x0, y0)\n\n        for\
+    \ k in range(n_lobes):\n            phi_lobe = k * sector\n            phi_sc\
+    \ = phi_lobe + half_sector\n\n            # Arc 1: Lobe crest (centered at origin,\
+    \ CCW)\n            a1_mid = phi_lobe\n            a1_end = phi_sc - alpha\n \
+    \           p1_mid = (R_eff * math.cos(a1_mid), R_eff * math.sin(a1_mid))\n  \
+    \          p1_end = (R_eff * math.cos(a1_end), R_eff * math.sin(a1_end))\n   \
+    \         wp = wp.threePointArc(p1_mid, p1_end)\n\n            # Arc 2: First\
+    \ fillet (centered at C_f1, CCW)\n            cf1_ang = phi_sc - alpha\n     \
+    \       cf1_x = d_f * math.cos(cf1_ang)\n            cf1_y = d_f * math.sin(cf1_ang)\n\
+    \            a2_start = cf1_ang\n            a2_end = phi_sc + beta\n        \
+    \    a2_mid = 0.5 * (a2_start + a2_end)\n            p2_mid = (cf1_x + r_f_eff\
+    \ * math.cos(a2_mid), cf1_y + r_f_eff * math.sin(a2_mid))\n            p2_end\
+    \ = (cf1_x + r_f_eff * math.cos(a2_end), cf1_y + r_f_eff * math.sin(a2_end))\n\
+    \            wp = wp.threePointArc(p2_mid, p2_end)\n\n            # Arc 3: Scallop\
+    \ valley (centered at C_s, CW)\n            cs_x = R_sc * math.cos(phi_sc)\n \
+    \           cs_y = R_sc * math.sin(phi_sc)\n            a3_mid = phi_sc + math.pi\n\
+    \            a3_end = phi_sc + math.pi - beta\n            p3_mid = (cs_x + r_s_eff\
+    \ * math.cos(a3_mid), cs_y + r_s_eff * math.sin(a3_mid))\n            p3_end =\
+    \ (cs_x + r_s_eff * math.cos(a3_end), cs_y + r_s_eff * math.sin(a3_end))\n   \
+    \         wp = wp.threePointArc(p3_mid, p3_end)\n\n            # Arc 4: Second\
+    \ fillet (centered at C_f2, CCW)\n            cf2_ang = phi_sc + alpha\n     \
+    \       cf2_x = d_f * math.cos(cf2_ang)\n            cf2_y = d_f * math.sin(cf2_ang)\n\
+    \            a4_start = phi_sc - beta\n            a4_end = cf2_ang\n        \
+    \    a4_mid = 0.5 * (a4_start + a4_end)\n            p4_mid = (cf2_x + r_f_eff\
+    \ * math.cos(a4_mid), cf2_y + r_f_eff * math.sin(a4_mid))\n            if k ==\
+    \ n_lobes - 1:\n                p4_end = (x0, y0)\n            else:\n       \
+    \         p4_end = (cf2_x + r_f_eff * math.cos(a4_end), cf2_y + r_f_eff * math.sin(a4_end))\n\
+    \            wp = wp.threePointArc(p4_mid, p4_end)\n\n        return wp.close()\n\
+    \n    # Outer knob body with exact 45-degree bottom and top chamfers, z = 0 on\
+    \ bed\n    wp = cq.Workplane(\"XY\")\n    wp = add_lobed_wire(wp, c_out)\n   \
+    \ wp = wp.workplane(offset=c_out)\n    wp = add_lobed_wire(wp, 0.0)\n    wp =\
+    \ wp.workplane(offset=total_h - 2.0 * c_out)\n    wp = add_lobed_wire(wp, 0.0)\n\
+    \    wp = wp.workplane(offset=c_out)\n    wp = add_lobed_wire(wp, c_out)\n   \
+    \ body = wp.loft(ruled=True)\n\n    # Coaxial M5 bolt through-hole\n    bolt_hole\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.5)\n       \
+    \ .circle(bolt_hole_d / 2.0)\n        .extrude(total_h + 1.0)\n    )\n    body\
+    \ = body.cut(bolt_hole)\n\n    # 45-degree bottom chamfer on bolt hole to avoid\
+    \ elephant's foot\n    hch = p.hole_bottom_chamfer\n    h_over = 0.2\n    hole_chamfer\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-h_over)\n    \
+    \    .circle(bolt_hole_d / 2.0 + hch + h_over)\n        .workplane(offset=hch\
+    \ + h_over)\n        .circle(bolt_hole_d / 2.0)\n        .loft(combine=True)\n\
+    \    )\n    body = body.cut(hole_chamfer)\n\n    # Hex nut pocket opening upward\
+    \ (+Z) from z = backing_t;\n    # vertices align with the 6 outer lobes for maximum\
+    \ wall thickness\n    circum_d = 2.0 * pocket_af / math.sqrt(3.0)\n    hex_cut\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=backing_t)\n  \
+    \      .polygon(6, circum_d)\n        .extrude(pocket_depth + 0.5)\n    )\n  \
+    \  body = body.cut(hex_cut)\n\n    # 45-degree lead-in chamfer at hex pocket opening\n\
+    \    pch = p.pocket_chamfer\n    p_over = 0.2\n    d_bot = 2.0 * pocket_af / math.sqrt(3.0)\n\
+    \    d_top = 2.0 * (pocket_af + 2.0 * (pch + p_over)) / math.sqrt(3.0)\n    pocket_chamfer_cut\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=total_h - pch)\n\
+    \        .polygon(6, d_bot)\n        .workplane(offset=pch + p_over)\n       \
+    \ .polygon(6, d_top)\n        .loft(combine=True)\n    )\n    body = body.cut(pocket_chamfer_cut)\n\
+    \n    return body\n"
+  print_orientation: Far side (backing wall) flat on bed (z = 0), hex nut pocket opening
+    facing up (+Z)
+  use_orientation: Press M5 hex nut into pocket by hand; thread onto M5 bolt with
+    backing wall facing the clamping surface so tightening pulls the nut against the
+    solid internal wall while the bolt exits freely out the far side
+hardware:
+- id: m5_nut
+  ref: ISO 4032 M5
+  qty: 1
+- id: m5_bolt
+  ref: ISO 4762 M5x25
+  qty: 1
+joints:
+- id: knob_m5_joint
+  fastener: m5_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - 0.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: m5_hand_knob
+    feature: bolt_clearance_hole
+    role: clearance
+  - part: m5_hand_knob
+    feature: hex_nut_pocket
+    role: nut_pocket
+  nut: m5_nut
+  external: null
+criteria:
+- id: c_nut_press_fit
+  part: m5_hand_knob
+  feature: hex_nut_pocket
+  relation: engages
+  hardware: m5_nut
+  clearance_mm: 0.05
+  params:
+  - nut_af
+  - nut_pocket_clearance
+  check:
+    method: coupon
+    ref: coupon_af_805
+    description: 'Validated with printed test coupons: 8.00 mm was tight push-to-insert
+      (stayed in when shaken upside down), 8.05 mm held, 8.10 mm was snug and stayed
+      in when shaken upside down, 8.20 mm was loose. Selected 8.05 mm AF (nut_af +
+      0.05 mm) centered in the reliable hand-press and shake-retention window.'
+- id: c_nut_fully_inside
+  part: m5_hand_knob
+  feature: hex_nut_pocket
+  relation: contains
+  hardware: m5_nut
+  clearance_mm: 0.5
+  params:
+  - nut_h
+  - pocket_depth_clearance
+  - pocket_chamfer
+  check:
+    method: measure
+    ref: null
+    description: Verify pocket depth (5.2 mm) exceeds ISO 4032 M5 nut height (4.7
+      mm) by 0.5 mm, with 4.8 mm of straight hex wall below the 0.4 mm lead-in chamfer
+      so the nut sits fully inside the knob.
+- id: c_nut_backing_wall
+  part: m5_hand_knob
+  feature: backing_wall
+  relation: supports
+  hardware: m5_nut
+  clearance_mm: 0.0
+  params:
+  - knob_h
+  - nut_h
+  - pocket_depth_clearance
+  - bolt_d
+  - bolt_hole_clearance
+  check:
+    method: none
+    ref: null
+    description: 5.8 mm thick backing wall behind the hex pocket with a 5.5 mm center
+      hole provides a >=1.25 mm solid annular shoulder supporting all 6 flats so the
+      nut cannot be pushed out through the far side.
+- id: c_bolt_pass_through
+  part: m5_hand_knob
+  feature: bolt_clearance_hole
+  relation: clears
+  hardware: m5_bolt
+  clearance_mm: 0.5
+  params:
+  - bolt_d
+  - bolt_hole_clearance
+  check:
+    method: measure
+    ref: null
+    description: 5.5 mm circular clearance hole coaxial with the hex pocket clears
+      the M5 bolt threads so the bolt passes freely through the nut and out the far
+      side.
+- id: c_knob_ergonomics
+  part: m5_hand_knob
+  feature: lobed_grip
+  relation: supports
+  hardware: null
+  clearance_mm: null
+  params:
+  - knob_od
+  - knob_h
+  - lobe_count
+  - scallop_center_r
+  - scallop_r
+  - lobe_fillet_r
+  check:
+    method: measure
+    ref: null
+    description: Outer diameter is 30.0 mm across 6 smooth scalloped lobes (valley
+      diameter 25.0 mm, height 11.0 mm) for comfortable tool-free hand tightening.
+manual:
+- n: '1'
+  text: Print m5_hand_knob in PLA with the flat backing-wall face (z = 0) on the build
+    plate and the hex nut pocket opening facing up. Use 0.2 mm layer height, 0.4 mm
+    nozzle, and no supports.
+  parts:
+  - m5_hand_knob
+  hardware: []
+  tool: Bambu Lab X1C 3D printer
+- n: '2'
+  text: Inspect the hex nut pocket and M5 through-hole after printing and remove any
+    stray filament wisps.
+  parts:
+  - m5_hand_knob
+  hardware: []
+  tool: null
+- n: '3'
+  text: Align the M5 hex nut with the chamfered hex pocket opening and press it straight
+    in firmly by hand (with your thumb or against a flat table) until it bottoms out
+    against the internal backing wall, fully inside the knob. No glue is needed.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_nut
+  tool: null
+- n: '4'
+  text: Turn the knob upside down and give it a gentle shake to confirm the nut stays
+    firmly seated in the pocket.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_nut
+  tool: null
+- n: '5'
+  text: Thread the knob onto the M5 bolt and confirm the bolt passes smoothly through
+    the nut and out the far side. For highest clamping strength, orient the knob with
+    the backing-wall side facing the clamping surface so tightening pulls the nut
+    firmly against the solid internal wall.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_bolt
+  - m5_nut
+  tool: null

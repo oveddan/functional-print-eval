@@ -1,0 +1,210 @@
+task: nut-knob/M5
+note: One-piece, 30 mm PLA hand knob with six finger scallops and a recessed, press-fit
+  ISO 4032 M5 nut. The final pocket is 8.10 mm across flats, matching the reported
+  snug coupon that held the nut during inversion and shaking. The bolt enters from
+  the flat underside so tightening draws the nut against the solid shoulder rather
+  than toward the pocket opening.
+questions: []
+params:
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: ''
+  scallop_r:
+    value: 5
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_center_r:
+    value: 18.2
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 nominal across flats
+  nut_height:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  fit_allowance_af:
+    value: 0.1
+    unit: mm
+    kind: design
+    source: design
+    note: 8.10 mm total pocket across flats; matches the reported hex-815 coupon as
+      printed.
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: M5 nominal major diameter.
+  bolt_clearance:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral allowance; 5.60 mm finished CAD bore.
+  pocket_depth:
+    value: 5.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  floor_t:
+    value: 3.6
+    unit: mm
+    kind: design
+    source: design
+    note: Axial thickness of nut stop beneath the pocket.
+  lead_h:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  lead_extra_af:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: hand-knob
+  role: final
+  material: Black high-speed PLA
+  code: "import math\n\ndef build(p):\n    h = p.floor_t + p.pocket_depth\n    af\
+    \ = p.nut_af + p.fit_allowance_af\n    d = 2 * af / math.sqrt(3)\n    mouth =\
+    \ 2 * (af + p.lead_extra_af) / math.sqrt(3)\n    body = cq.Workplane('XY').circle(p.knob_od\
+    \ / 2).extrude(h)\n    for i in range(int(p.scallop_count)):\n        a = 2 *\
+    \ math.pi * i / p.scallop_count\n        x = p.scallop_center_r * math.cos(a)\n\
+    \        y = p.scallop_center_r * math.sin(a)\n        scallop = cq.Workplane('XY').center(x,y).circle(p.scallop_r).extrude(h)\n\
+    \        body = body.cut(scallop)\n    bore = cq.Workplane('XY').circle((p.bolt_d\
+    \ + p.bolt_clearance) / 2).extrude(h)\n    pocket = cq.Workplane('XY').workplane(offset=p.floor_t).polygon(6,d).extrude(p.pocket_depth)\n\
+    \    lead = (cq.Workplane('XY').workplane(offset=h-p.lead_h).polygon(6,d)\n  \
+    \          .workplane(offset=p.lead_h).polygon(6,mouth).loft(ruled=True))\n  \
+    \  return body.cut(bore).cut(pocket).cut(lead)"
+  print_orientation: Flat bolt-entry face on bed at z = 0; hex pocket opens upward.
+    Print without supports at 0.2 mm layer height using the same XY compensation as
+    the successful coupon.
+  use_orientation: Flat bolt-entry face toward the work; recessed nut pocket faces
+    away from the work.
+hardware:
+- id: m5-nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: press-fit
+  part: hand-knob
+  feature: Hex pocket and lead-in
+  relation: engages
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - nut_af
+  - fit_allowance_af
+  - lead_h
+  - lead_extra_af
+  check:
+    method: coupon
+    ref: hex-815
+    description: 'Tested at 8.10 mm as printed: snug hand insertion, retained when
+      inverted and shaken. Repeat the inversion check on the final part.'
+- id: recess
+  part: hand-knob
+  feature: Recessed hex pocket
+  relation: contains
+  hardware: m5-nut
+  clearance_mm: 0.9
+  params:
+  - nut_height
+  - pocket_depth
+  check:
+    method: measure
+    ref: null
+    description: With the nut seated, lay a straightedge across the pocket mouth and
+      confirm the nut is below it.
+- id: stop
+  part: hand-knob
+  feature: 3.6 mm axial shoulder at the pocket base
+  relation: seats
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - floor_t
+  - nut_af
+  - bolt_d
+  - bolt_clearance
+  check:
+    method: none
+    ref: null
+    description: The 5.6 mm through bore is narrower than the nut, leaving a continuous
+      shoulder that blocks it from exiting the underside.
+- id: through
+  part: hand-knob
+  feature: Bolt-entry bore
+  relation: clears
+  hardware: null
+  clearance_mm: 0.6
+  params:
+  - bolt_d
+  - bolt_clearance
+  check:
+    method: measure
+    ref: null
+    description: Before installing the nut, confirm the intended M5 bolt slips into
+      the bore. After assembly confirm it threads all the way through the nut and
+      can emerge from the pocket side.
+manual:
+- n: '1'
+  text: Print flat-side down, pocket up, in PLA with no supports and the same XY compensation
+    as the successful coupon. Use four wall loops. Clear loose strings or burrs without
+    sanding the hex flats.
+  parts:
+  - hand-knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Set the knob flat-side down on a table. Align the nut flats with the pocket
+    and press straight down with your thumb until the nut bottoms out below the rim.
+    Do not hammer it or add glue.
+  parts:
+  - hand-knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '3'
+  text: Turn the knob pocket-down and give it a light shake. The nut should remain
+    fully seated. Then start your M5 bolt from the flat side and check that it threads
+    smoothly through the nut.
+  parts:
+  - hand-knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '4'
+  text: Fit the knob with its flat face toward the work and tighten by hand only.
+    For the bolt tip to protrude beyond the pocket-side rim, more than 9.2 mm of bolt
+    must extend past the work before the knob is fitted.
+  parts:
+  - hand-knob
+  hardware:
+  - m5-nut
+  tool: null

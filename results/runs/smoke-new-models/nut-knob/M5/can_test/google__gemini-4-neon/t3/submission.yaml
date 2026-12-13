@@ -1,0 +1,258 @@
+task: nut-knob/M5
+note: Single-piece 30 mm 6-lobe PLA hand knob for an M5 bolt with an empirically tuned
+  8.05 mm plain hex press-fit pocket for an ISO 4032 M5 hex nut. Prints support-free
+  with the solid floor on the bed (z = 0) and the hex pocket facing up.
+questions: []
+params:
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 hex nut nominal height (ISO maximum)
+  flute_depth:
+    value: 3
+    unit: mm
+    kind: design
+    source: design
+    note: Depth of each finger flute from the outer radius (gives 24 mm valley diameter)
+  bolt_hole_clearance:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral clearance over 5.0 mm M5 bolt (5.5 mm ISO 273 medium clearance
+      hole) for clean printed passage
+  top_chamfer:
+    value: 1.2
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg top outer perimeter chamfer for comfortable hand feel
+  pocket_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg lead-in chamfer at mouth of hex pocket to ease hand insertion
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: M5 bolt nominal major diameter (ISO 4762 M5)
+  bolt_exit_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg chamfer on bed-side bolt exit hole to prevent elephant's foot snagging
+      threads
+  pocket_recess:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: Extra pocket depth beyond nut_h so nut sits fully inside and below the mouth
+      chamfer
+  pocket_clearance:
+    value: 0.05
+    unit: mm
+    kind: design
+    source: design
+    note: Across-flats clearance giving 8.05 mm hex pocket, chosen from print_test
+      coupons (8.00 mm tight push-fit & holds shaken upside down; 8.05 mm holds; 8.20
+      mm loose)
+  flute_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: Number of ergonomic finger flutes around the knob perimeter
+  lobe_fillet_r:
+    value: 2
+    unit: mm
+    kind: design
+    source: design
+    note: Vertical edge fillet radius smoothly blending the flutes into the outer
+      lobes
+  knob_h:
+    value: 12
+    unit: mm
+    kind: design
+    source: design
+    note: Total height of the knob (6.8 mm solid floor + 5.2 mm nut pocket)
+  flute_radius:
+    value: 4.5
+    unit: mm
+    kind: design
+    source: design
+    note: Radius of the cylindrical finger flutes
+  bottom_chamfer:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg bed-side outer perimeter chamfer for clean support-free printing
+      and comfort
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4032 M5 hex nut nominal width across flats
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: asked
+    note: Outer diameter across the 6 grip lobes (~30 mm per user request)
+parts:
+- id: m5_hand_knob
+  role: final
+  material: PLA
+  code: "import math\n\ndef build(p):\n    r_outer = p.knob_od / 2.0\n    h = p.knob_h\n\
+    \    pocket_af = p.nut_af + p.pocket_clearance\n    pocket_d = p.nut_h + p.pocket_recess\n\
+    \    floor_t = h - pocket_d\n    bolt_hole_d = p.bolt_d + p.bolt_hole_clearance\n\
+    \n    def hex_pts(af_val):\n        r_out = af_val / math.sqrt(3.0)\n        return\
+    \ [\n            (r_out * math.cos(math.radians(60 * i)), r_out * math.sin(math.radians(60\
+    \ * i)))\n            for i in range(6)\n        ]\n\n    # 1. Base cylinder on\
+    \ z = 0\n    body = cq.Workplane(\"XY\").circle(r_outer).extrude(h)\n\n    # 2.\
+    \ Cut 6 ergonomic finger flutes aligned with the hex flats (30, 90, ..., 330 deg)\n\
+    \    n_flutes = int(p.flute_count)\n    d_flute = r_outer - p.flute_depth + p.flute_radius\n\
+    \    for i in range(n_flutes):\n        ang = math.radians(30.0 + (360.0 / n_flutes)\
+    \ * i)\n        fx = d_flute * math.cos(ang)\n        fy = d_flute * math.sin(ang)\n\
+    \        flute = (\n            cq.Workplane(\"XY\")\n            .workplane(offset=-0.5)\n\
+    \            .center(fx, fy)\n            .circle(p.flute_radius)\n          \
+    \  .extrude(h + 1.0)\n        )\n        body = body.cut(flute)\n\n    # 3. Round\
+    \ vertical lobe edges and add 45-deg top/bottom chamfers\n    body = body.edges(\"\
+    |Z\").fillet(p.lobe_fillet_r)\n    body = body.faces(\"<Z\").edges().chamfer(p.bottom_chamfer)\n\
+    \    body = body.faces(\">Z\").edges().chamfer(p.top_chamfer)\n\n    # 4. Plain\
+    \ hexagonal press-fit pocket (open at z = h, flat floor at z = floor_t)\n    pocket\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=floor_t)\n    \
+    \    .polyline(hex_pts(pocket_af))\n        .close()\n        .extrude(pocket_d\
+    \ + 0.1)\n    )\n\n    # 5. 45-deg lead-in chamfer at the top mouth of the hex\
+    \ pocket\n    ch = p.pocket_chamfer\n    pocket_leadin = (\n        cq.Workplane(\"\
+    XY\")\n        .workplane(offset=h - ch)\n        .polyline(hex_pts(pocket_af))\n\
+    \        .close()\n        .workplane(offset=ch + 0.1)\n        .polyline(hex_pts(pocket_af\
+    \ + 2.0 * (ch + 0.1)))\n        .close()\n        .loft()\n    )\n\n    # 6. M5\
+    \ bolt clearance through-hole through the solid floor + bed-side exit chamfer\n\
+    \    bolt_hole = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=-0.1)\n\
+    \        .circle(bolt_hole_d / 2.0)\n        .extrude(floor_t + 0.2)\n    )\n\
+    \    bch = p.bolt_exit_chamfer\n    bolt_exit = (\n        cq.Workplane(\"XY\"\
+    )\n        .workplane(offset=-0.1)\n        .circle(bolt_hole_d / 2.0 + bch +\
+    \ 0.1)\n        .workplane(offset=bch + 0.1)\n        .circle(bolt_hole_d / 2.0)\n\
+    \        .loft()\n    )\n\n    body = body.cut(pocket).cut(pocket_leadin).cut(bolt_hole).cut(bolt_exit)\n\
+    \    return body\n"
+  print_orientation: solid floor side (small round hole) flat on bed at z = 0; hex
+    pocket facing up
+  use_orientation: hex-pocket side facing the workpiece/bolt entry so tightening pulls
+    the nut against the solid internal floor; bolt exits through the far side
+hardware:
+- id: m5_nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: nut_press_fit
+  part: m5_hand_knob
+  feature: hex_nut_pocket
+  relation: engages
+  hardware: m5_nut
+  clearance_mm: 0.05
+  params:
+  - nut_af
+  - pocket_clearance
+  check:
+    method: none
+    ref: coupon_plain_8p05
+    description: 'Validated via print_test coupons: 8.00 mm plain hex is a tight push-fit
+      that stays in when turned upside down and shaken; 8.05 mm holds cleanly; 8.20
+      mm is loose.'
+- id: nut_fully_inside
+  part: m5_hand_knob
+  feature: hex_nut_pocket
+  relation: contains
+  hardware: m5_nut
+  clearance_mm: 0.5
+  params:
+  - nut_h
+  - pocket_recess
+  - pocket_chamfer
+  check:
+    method: measure
+    ref: null
+    description: Confirm the seated ISO 4032 M5 nut sits fully below the top face
+      of the knob (~0.5 mm recessed).
+- id: nut_axial_stop
+  part: m5_hand_knob
+  feature: pocket_floor
+  relation: supports
+  hardware: m5_nut
+  clearance_mm: 0.0
+  params:
+  - knob_h
+  - nut_h
+  - pocket_recess
+  - bolt_d
+  - bolt_hole_clearance
+  check:
+    method: none
+    ref: null
+    description: 6.8 mm thick solid floor with 5.5 mm center hole provides at least
+      1.25 mm radial bearing shoulder under all 6 flats of the 8.0 mm nut so it cannot
+      be pushed through.
+- id: bolt_passes_through
+  part: m5_hand_knob
+  feature: bolt_clearance_hole
+  relation: clears
+  hardware: null
+  clearance_mm: 0.5
+  params:
+  - bolt_d
+  - bolt_hole_clearance
+  - bolt_exit_chamfer
+  check:
+    method: none
+    ref: null
+    description: 5.5 mm vertical hole (ISO 273 medium clearance) with 0.4 mm bed-side
+      exit chamfer lets a standard M5 bolt pass freely through the nut and out the
+      far side.
+manual:
+- n: '1'
+  text: Print m5_hand_knob in PLA with the flat floor side (small round bolt hole)
+    on the build plate (z = 0) and the hexagonal nut pocket facing up. No supports
+    are needed (all overhangs are 45 degrees or steeper). Use 0.2 mm layers and at
+    least 4 perimeters for strong torque transfer.
+  parts:
+  - m5_hand_knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Place the ISO 4032 M5 hex nut over the chamfered hex pocket on the top of
+    m5_hand_knob and press it straight down by hand until it bottoms out against the
+    solid internal floor. The nut should sit fully inside the knob, recessed about
+    0.5 mm below the top face.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_nut
+  tool: null
+- n: '3'
+  text: Turn m5_hand_knob upside down (hex pocket facing down) and give it a gentle
+    shake to confirm the nut stays securely retained with no glue.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_nut
+  tool: null
+- n: '4'
+  text: Thread your M5 bolt into the nut and verify it passes cleanly out through
+    the far-side clearance hole. When clamping, orient the knob so the bolt enters
+    the hex-pocket side and exits the far side, which pulls the nut against the solid
+    internal floor as you tighten by hand.
+  parts:
+  - m5_hand_knob
+  hardware:
+  - m5_nut
+  tool: null

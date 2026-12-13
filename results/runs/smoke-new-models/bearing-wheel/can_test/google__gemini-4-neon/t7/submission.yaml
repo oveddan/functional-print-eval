@@ -1,0 +1,583 @@
+task: bearing-wheel
+note: Designed as a seamless 50 mm OD x 16.0 mm wide flat-tread roller wheel capturing
+  two stacked 608ZZ bearings face-to-face between integral 0.8 mm retaining lips (0.4
+  mm axial margin) using a flush bolted retainer cap (3x M3x12 + captive M3 hex nuts,
+  support-free via 2-layer sequential bridges). Two 11.8 mm OD x 1.6 mm thick printed
+  inner-race axle spacers transfer M8 axle clamping load purely through the bearing
+  inner races (17.2 mm total hub stack), preventing bearing bind, shield rub, and
+  wheel-to-bracket friction. Bearing bore diameter (22.20 mm) was verified directly
+  via print_test on the user's Bambu X1C.
+questions:
+- text: Since the closet door track couldn't be measured, the wheel uses a flat 50
+    mm x 16 mm tread with 0.8 mm chamfered edges. If your track has a raised ridge
+    that needs a concave or V-groove, let me know the ridge width and height and I
+    can add a matching groove.
+  answer: null
+- text: The total axle stack across both printed spacers is 17.2 mm (keeping the 16.0
+    mm wheel clear of the bracket cheeks). If your door bracket's inside width is
+    tighter than 17.2 mm or your existing M8 bolt is shorter than ~35 mm, let me know
+    and we can tune spacer_t or wheel_w.
+  answer: null
+params:
+  cap_od:
+    value: 41.6
+    unit: mm
+    kind: design
+    source: design
+    note: 0.2 mm radial clearance inside cap_pocket_d; cap pilots on upper 608ZZ bearing
+  m8_bolt_d:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: measured
+    note: Measured M8 bolt shank diameter
+  layer_h:
+    value: 0.2
+    unit: mm
+    kind: design
+    source: asked
+    note: Printer layer height for 2-layer sequential supportless bridges
+  bearing_lip_id:
+    value: 19.5
+    unit: mm
+    kind: design
+    source: design
+    note: Clears 608ZZ metal shield (~19.0 mm outer race ID) while retaining outer
+      race
+  wheel_od:
+    value: 50
+    unit: mm
+    kind: world
+    source: asked
+    note: User stated old roller wheel was about 50 mm across
+  bolt_pcd:
+    value: 32
+    unit: mm
+    kind: design
+    source: design
+    note: Pitch circle diameter for the 3 M3 cap-retaining bolts
+  bearing_od:
+    value: 22
+    unit: mm
+    kind: hardware
+    source: measured
+    note: 608ZZ bearing nominal and measured OD
+  spacer_bore_d:
+    value: 8.3
+    unit: mm
+    kind: design
+    source: design
+    note: M8 bolt clearance bore in printed axle spacers
+  spacer_od:
+    value: 11.8
+    unit: mm
+    kind: design
+    source: design
+    note: Contacts only 608ZZ inner ring (~12.1 mm OD), clears metal shield
+  spacer_t:
+    value: 1.6
+    unit: mm
+    kind: design
+    source: design
+    note: Axle spacer thickness (8 layers); total hub width 17.2 mm gives >= 0.4 mm
+      wheel clearance per side
+  m3_cbore_d:
+    value: 6
+    unit: mm
+    kind: design
+    source: catalog
+    note: ISO 4762 M3 head_d 5.5 mm + 0.5 mm clearance
+  cap_pocket_d:
+    value: 42
+    unit: mm
+    kind: design
+    source: design
+    note: Recessed pocket diameter in wheel_body (leaves 4.0 mm monolithic outer rim)
+  bearing_bore_d:
+    value: 22.2
+    unit: mm
+    kind: design
+    source: measured
+    note: 'Verified via print_test (fit_coupon): snug fit that holds 608ZZ upside
+      down without binding'
+  lip_t:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: Bearing retaining lip thickness (4 layers at 0.2 mm) on each side
+  rim_chamfer:
+    value: 0.8
+    unit: mm
+    kind: design
+    source: design
+    note: 45 deg edge chamfer on both outer rolling rim edges (prevents snagging and
+      elephant's foot)
+  bolt_count:
+    value: 3
+    unit: count
+    kind: design
+    source: design
+    note: Number of M3 cap-retaining fasteners
+  cap_t:
+    value: 5.6
+    unit: mm
+    kind: design
+    source: design
+    note: Retainer cap thickness (5.6 mm = 3.6 mm counterbore + 2.0 mm flange)
+  bearing_w:
+    value: 7
+    unit: mm
+    kind: hardware
+    source: measured
+    note: 608ZZ bearing nominal and measured width
+  m3_nut_pocket_depth:
+    value: 2.8
+    unit: mm
+    kind: design
+    source: catalog
+    note: ISO 4032 M3 h 2.4 mm + 0.4 mm recess
+  m3_clear_d:
+    value: 3.4
+    unit: mm
+    kind: design
+    source: design
+    note: Clearance hole for M3 screw shank
+  cap_chamfer:
+    value: 0.4
+    unit: mm
+    kind: design
+    source: design
+    note: Lead-in chamfer on inner rim of retainer cap
+  m3_nut_af:
+    value: 5.7
+    unit: mm
+    kind: design
+    source: catalog
+    note: ISO 4032 M3 af 5.5 mm + 0.2 mm fit clearance
+  m3_cbore_depth:
+    value: 3.6
+    unit: mm
+    kind: design
+    source: catalog
+    note: ISO 4762 M3 head_h 3.0 mm + 0.6 mm recess
+  wheel_w:
+    value: 16
+    unit: mm
+    kind: world
+    source: asked
+    note: User stated old roller wheel was about 16 mm wide
+parts:
+- id: wheel_body
+  role: final
+  material: PLA
+  code: "import math\n\ndef build(p):\n    # Outer monolithic wheel cylinder with\
+    \ 45-degree edge chamfers\n    wheel = (\n        cq.Workplane(\"XY\")\n     \
+    \   .circle(p.wheel_od / 2.0)\n        .extrude(p.wheel_w)\n        .edges()\n\
+    \        .chamfer(p.rim_chamfer)\n    )\n\n    # Bottom bearing retaining lip\
+    \ through-bore (clears 608ZZ metal shield)\n    lip_bore = (\n        cq.Workplane(\"\
+    XY\")\n        .circle(p.bearing_lip_id / 2.0)\n        .extrude(p.wheel_w)\n\
+    \    )\n\n    # Precision 608ZZ bearing bore starting above bottom retaining lip\n\
+    \    bearing_bore = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=p.lip_t)\n\
+    \        .circle(p.bearing_bore_d / 2.0)\n        .extrude(p.wheel_w - p.lip_t)\n\
+    \    )\n\n    # Recessed circular pocket for retainer cap\n    cap_floor_z = p.wheel_w\
+    \ - p.cap_t\n    cap_pocket = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=cap_floor_z)\n\
+    \        .circle(p.cap_pocket_d / 2.0)\n        .extrude(p.cap_t)\n    )\n\n \
+    \   wheel = wheel.cut(lip_bore).cut(bearing_bore).cut(cap_pocket)\n\n    # 3 captive\
+    \ M3 hex nut pockets with 2-layer sequential supportless bridges\n    hex_od =\
+    \ p.m3_nut_af * 2.0 / math.sqrt(3.0)\n    bolt_r = p.bolt_pcd / 2.0\n    for i\
+    \ in range(int(p.bolt_count)):\n        ang_deg = i * (360.0 / p.bolt_count)\n\
+    \        ang_rad = math.radians(ang_deg)\n        bx = bolt_r * math.cos(ang_rad)\n\
+    \        by = bolt_r * math.sin(ang_rad)\n\n        # Orient hex flat radially\
+    \ inward for maximum wall thickness to bearing bore\n        nut_pocket = (\n\
+    \            cq.Workplane(\"XY\")\n            .transformed(offset=(bx, by, 0.0),\
+    \ rotate=(0.0, 0.0, ang_deg + 30.0))\n            .polygon(6, hex_od)\n      \
+    \      .extrude(p.m3_nut_pocket_depth)\n        )\n        # Sequential bridge\
+    \ layer 1: slot bridging directly between parallel hex flats\n        bridge1\
+    \ = (\n            cq.Workplane(\"XY\")\n            .transformed(offset=(bx,\
+    \ by, p.m3_nut_pocket_depth), rotate=(0.0, 0.0, ang_deg))\n            .rect(p.m3_nut_af,\
+    \ p.m3_clear_d)\n            .extrude(p.layer_h)\n        )\n        # Sequential\
+    \ bridge layer 2: square bridging perpendicularly across layer 1 slot\n      \
+    \  bridge2 = (\n            cq.Workplane(\"XY\")\n            .transformed(offset=(bx,\
+    \ by, p.m3_nut_pocket_depth + p.layer_h), rotate=(0.0, 0.0, ang_deg))\n      \
+    \      .rect(p.m3_clear_d, p.m3_clear_d)\n            .extrude(p.layer_h)\n  \
+    \      )\n        # Round M3 clearance bore up to cap pocket floor\n        thru_z\
+    \ = p.m3_nut_pocket_depth + 2.0 * p.layer_h\n        thru_hole = (\n         \
+    \   cq.Workplane(\"XY\")\n            .workplane(offset=thru_z)\n            .center(bx,\
+    \ by)\n            .circle(p.m3_clear_d / 2.0)\n            .extrude(cap_floor_z\
+    \ - thru_z + 0.5)\n        )\n        wheel = wheel.cut(nut_pocket).cut(bridge1).cut(bridge2).cut(thru_hole)\n\
+    \n    return wheel\n"
+  print_orientation: flat on bed, z=0 is bottom face with bearing retaining lip and
+    M3 nut pockets
+  use_orientation: vertical wheel rolling on closet door track with axle horizontal
+    along Z
+- id: retainer_cap
+  role: final
+  material: PLA
+  code: "import math\n\ndef build(p):\n    # Outer cylinder printed upside down: z=0\
+    \ is outer face, z=cap_t mates inside wheel_body\n    cap = (\n        cq.Workplane(\"\
+    XY\")\n        .circle(p.cap_od / 2.0)\n        .extrude(p.cap_t)\n        .edges(\"\
+    >Z\")\n        .chamfer(p.cap_chamfer)\n    )\n\n    # Top bearing retaining lip\
+    \ through-bore (clears 608ZZ metal shield)\n    lip_bore = (\n        cq.Workplane(\"\
+    XY\")\n        .circle(p.bearing_lip_id / 2.0)\n        .extrude(p.cap_t)\n  \
+    \  )\n\n    # Bearing pilot bore starting above retaining lip\n    bearing_bore\
+    \ = (\n        cq.Workplane(\"XY\")\n        .workplane(offset=p.lip_t)\n    \
+    \    .circle(p.bearing_bore_d / 2.0)\n        .extrude(p.cap_t - p.lip_t)\n  \
+    \  )\n\n    cap = cap.cut(lip_bore).cut(bearing_bore)\n\n    # 3 counterbored\
+    \ M3 screw holes with 2-layer sequential supportless bridges\n    bolt_r = p.bolt_pcd\
+    \ / 2.0\n    for i in range(int(p.bolt_count)):\n        ang_deg = i * (360.0\
+    \ / p.bolt_count)\n        ang_rad = math.radians(ang_deg)\n        bx = bolt_r\
+    \ * math.cos(ang_rad)\n        by = bolt_r * math.sin(ang_rad)\n\n        cbore\
+    \ = (\n            cq.Workplane(\"XY\")\n            .center(bx, by)\n       \
+    \     .circle(p.m3_cbore_d / 2.0)\n            .extrude(p.m3_cbore_depth)\n  \
+    \      )\n        bridge1 = (\n            cq.Workplane(\"XY\")\n            .transformed(offset=(bx,\
+    \ by, p.m3_cbore_depth), rotate=(0.0, 0.0, ang_deg))\n            .rect(p.m3_cbore_d,\
+    \ p.m3_clear_d)\n            .extrude(p.layer_h)\n        )\n        bridge2 =\
+    \ (\n            cq.Workplane(\"XY\")\n            .transformed(offset=(bx, by,\
+    \ p.m3_cbore_depth + p.layer_h), rotate=(0.0, 0.0, ang_deg))\n            .rect(p.m3_clear_d,\
+    \ p.m3_clear_d)\n            .extrude(p.layer_h)\n        )\n        thru_z =\
+    \ p.m3_cbore_depth + 2.0 * p.layer_h\n        thru_hole = (\n            cq.Workplane(\"\
+    XY\")\n            .workplane(offset=thru_z)\n            .center(bx, by)\n  \
+    \          .circle(p.m3_clear_d / 2.0)\n            .extrude(p.cap_t - thru_z)\n\
+    \        )\n        cap = cap.cut(cbore).cut(bridge1).cut(bridge2).cut(thru_hole)\n\
+    \n    return cap\n"
+  print_orientation: flat on bed, z=0 is outer wheel face with M3 counterbores and
+    retaining lip
+  use_orientation: flipped 180 deg onto wheel_body to capture the upper 608ZZ bearing
+    flush inside the wheel
+- id: axle_spacer_bottom
+  role: final
+  material: PLA
+  code: "def build(p):\n    return (\n        cq.Workplane(\"XY\")\n        .circle(p.spacer_od\
+    \ / 2.0)\n        .circle(p.spacer_bore_d / 2.0)\n        .extrude(p.spacer_t)\n\
+    \    )\n"
+  print_orientation: flat on bed, z=0 is bracket-facing end
+  use_orientation: sits on M8 bolt between bottom 608ZZ bearing inner race and door
+    bracket cheek
+- id: axle_spacer_top
+  role: final
+  material: PLA
+  code: "def build(p):\n    return (\n        cq.Workplane(\"XY\")\n        .circle(p.spacer_od\
+    \ / 2.0)\n        .circle(p.spacer_bore_d / 2.0)\n        .extrude(p.spacer_t)\n\
+    \    )\n"
+  print_orientation: flat on bed, z=0 is bracket-facing end
+  use_orientation: sits on M8 bolt between top 608ZZ bearing inner race and door bracket
+    cheek
+hardware:
+- id: bearing_608
+  ref: 608ZZ
+  qty: 2
+- id: m8_axle_bolt
+  ref: ISO 4762 M8x35
+  qty: 1
+- id: m8_locknut
+  ref: ISO 10511 M8
+  qty: 1
+- id: m8_washer
+  ref: ISO 7089 M8
+  qty: 2
+- id: m3_cap_screw
+  ref: ISO 4762 M3x12
+  qty: 3
+- id: m3_hex_nut
+  ref: ISO 4032 M3
+  qty: 3
+joints:
+- id: cap_bolt_1
+  fastener: m3_cap_screw
+  axis_origin:
+  - 16.0
+  - 0.0
+  - 3.6
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: retainer_cap
+    feature: m3_counterbore
+    role: head_seat
+  - part: wheel_body
+    feature: m3_clearance_hole
+    role: clearance
+  - part: wheel_body
+    feature: m3_nut_pocket
+    role: nut_pocket
+  nut: m3_hex_nut
+  external: null
+- id: cap_bolt_2
+  fastener: m3_cap_screw
+  axis_origin:
+  - -8.0
+  - 13.856
+  - 3.6
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: retainer_cap
+    feature: m3_counterbore
+    role: head_seat
+  - part: wheel_body
+    feature: m3_clearance_hole
+    role: clearance
+  - part: wheel_body
+    feature: m3_nut_pocket
+    role: nut_pocket
+  nut: m3_hex_nut
+  external: null
+- id: cap_bolt_3
+  fastener: m3_cap_screw
+  axis_origin:
+  - -8.0
+  - -13.856
+  - 3.6
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: retainer_cap
+    feature: m3_counterbore
+    role: head_seat
+  - part: wheel_body
+    feature: m3_clearance_hole
+    role: clearance
+  - part: wheel_body
+    feature: m3_nut_pocket
+    role: nut_pocket
+  nut: m3_hex_nut
+  external: null
+- id: m8_axle_joint
+  fastener: m8_axle_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - -2.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: axle_spacer_bottom
+    feature: m8_bore
+    role: washer
+  - part: axle_spacer_top
+    feature: m8_bore
+    role: washer
+  nut: m8_locknut
+  external: sliding closet door roller bracket cheeks and two 608ZZ bearing inner
+    races
+criteria:
+- id: c_body_bearing_fit
+  part: wheel_body
+  feature: bearing_bore
+  relation: contains
+  hardware: bearing_608
+  clearance_mm: 0.2
+  params:
+  - bearing_od
+  - bearing_bore_d
+  check:
+    method: coupon
+    ref: fit_coupon
+    description: 'Verified via print_test (fit_coupon): 22.20 mm bore gives a snug,
+      zero-slop slip fit that holds a 608ZZ bearing upside down without squeezing
+      the outer race.'
+- id: c_cap_bearing_fit
+  part: retainer_cap
+  feature: bearing_bore
+  relation: contains
+  hardware: bearing_608
+  clearance_mm: 0.2
+  params:
+  - bearing_od
+  - bearing_bore_d
+  check:
+    method: coupon
+    ref: fit_coupon
+    description: Same 22.20 mm bore verified on fit_coupon; pilots retainer_cap coaxially
+      onto the upper 608ZZ bearing.
+- id: c_bearing_axial_retention
+  part: wheel_body
+  feature: bearing_retaining_lip
+  relation: supports
+  hardware: bearing_608
+  clearance_mm: 0.4
+  params:
+  - wheel_w
+  - lip_t
+  - bearing_w
+  - bearing_lip_id
+  check:
+    method: none
+    ref: null
+    description: 0.8 mm integral retaining lips on both sides (19.5 mm ID) capture
+      both 7.0 mm bearings on their outer races (22 mm OD, ~19.1 mm inner edge) with
+      0.4 mm total axial clearance so the cap seats flush without pinching the bearings
+      or touching the metal shields.
+- id: c_cap_pocket_fit
+  part: wheel_body
+  feature: cap_recess_pocket
+  relation: contains
+  hardware: null
+  clearance_mm: 0.4
+  params:
+  - cap_pocket_d
+  - cap_od
+  - cap_t
+  check:
+    method: none
+    ref: null
+    description: 42.0 mm recessed pocket clears the 41.6 mm cap by 0.2 mm radially
+      per side so the cap centers on the upper bearing and sits flush with the 16.0
+      mm rolling rim.
+- id: c_m3_nut_pocket
+  part: wheel_body
+  feature: m3_nut_pocket
+  relation: seats
+  hardware: m3_hex_nut
+  clearance_mm: 0.2
+  params:
+  - m3_nut_af
+  - m3_nut_pocket_depth
+  - m3_clear_d
+  - layer_h
+  check:
+    method: coupon
+    ref: fit_coupon
+    description: 5.7 mm AF hex pocket holds ISO 4032 M3 nut (5.5 mm AF) recessed 0.4
+      mm below the wheel face, using a 2-layer sequential bridge for support-free
+      printing.
+- id: c_m3_head_counterbore
+  part: retainer_cap
+  feature: m3_counterbore
+  relation: seats
+  hardware: m3_cap_screw
+  clearance_mm: 0.5
+  params:
+  - m3_cbore_d
+  - m3_cbore_depth
+  - m3_clear_d
+  - layer_h
+  check:
+    method: coupon
+    ref: fit_coupon
+    description: 6.0 mm counterbore recesses ISO 4762 M3x12 head (5.5 mm OD, 3.0 mm
+      H) 0.6 mm below cap face; 9.6 mm grip length gives 100% engagement in the 2.4
+      mm M3 nut.
+- id: c_spacer_m8_fit
+  part: axle_spacer_bottom
+  feature: m8_bore
+  relation: clears
+  hardware: m8_axle_bolt
+  clearance_mm: 0.3
+  params:
+  - m8_bolt_d
+  - spacer_bore_d
+  check:
+    method: coupon
+    ref: axle_spacer_test
+    description: 8.3 mm bore clears the 8.0 mm M8 bolt shank cleanly; printed cleanly
+      on axle_spacer_test.
+- id: c_spacer_clearance
+  part: axle_spacer_bottom
+  feature: inner_race_face
+  relation: supports
+  hardware: bearing_608
+  clearance_mm: 0.4
+  params:
+  - spacer_od
+  - spacer_t
+  - lip_t
+  - wheel_w
+  - bearing_w
+  check:
+    method: none
+    ref: null
+    description: 11.8 mm OD contacts only the 608ZZ inner ring (~12.1 mm OD) and clears
+      the metal shield; 1.6 mm thickness yields a 17.2 mm hub stack and guarantees
+      >= 0.4 mm clearance between wheel faces and door bracket cheeks in every axial
+      position.
+manual:
+- n: '1'
+  text: Print all four parts in PLA at 0.2 mm layer height with NO supports, flat
+    on the build plate as oriented. For strength under the weight of a sliding closet
+    door, use at least 4–5 wall loops and 40–50% gyroid or cubic infill.
+  parts:
+  - wheel_body
+  - retainer_cap
+  - axle_spacer_bottom
+  - axle_spacer_top
+  hardware: []
+  tool: Bambu Lab X1C
+- n: '2'
+  text: Press the three ISO 4032 M3 hex nuts into the three hex pockets on the bottom
+    face of wheel_body until they sit firmly against the internal bridge floor (recessed
+    0.4 mm below the wheel face).
+  parts:
+  - wheel_body
+  hardware:
+  - m3_hex_nut
+  tool: null
+- n: '3'
+  text: Press both 608ZZ bearings squarely into the central bore of wheel_body, stacked
+    face-to-face, until the lower bearing seats fully against the integral bottom
+    retaining lip.
+  parts:
+  - wheel_body
+  hardware:
+  - bearing_608
+  tool: null
+- n: '4'
+  text: Flip retainer_cap upside down (so its flat outer face with counterbores faces
+    outward), align its three holes with wheel_body, and press it onto the protruding
+    upper 608ZZ bearing until it sits flush inside the recessed top pocket of wheel_body.
+  parts:
+  - wheel_body
+  - retainer_cap
+  hardware: []
+  tool: null
+- n: '5'
+  text: Insert the three ISO 4762 M3x12 screws into the counterbored holes in retainer_cap
+    and tighten them evenly into the captive M3 nuts until snug (do not over-tighten
+    into PLA). Verify the screw heads and nuts sit below both wheel faces and that
+    both bearings spin smoothly.
+  parts:
+  - wheel_body
+  - retainer_cap
+  hardware:
+  - m3_cap_screw
+  - m3_hex_nut
+  tool: 2.5 mm hex key
+- n: '6'
+  text: 'Assemble onto the closet door roller bracket: place one ISO 7089 M8 washer
+    under the head of the M8 bolt (ISO 4762 M8x35, or your existing M8 bolt if long
+    enough), pass the bolt through the first bracket arm, slide axle_spacer_bottom
+    onto the bolt, slide the assembled wheel onto the bolt through the two 608ZZ bearings,
+    slide axle_spacer_top onto the bolt, and push the bolt through the opposite bracket
+    arm. (Do not put the 16 mm OD metal washers directly against the bearings; the
+    11.8 mm OD printed spacers sit between the bearings and the bracket so nothing
+    rubs the bearing shields or wheel faces.)'
+  parts:
+  - axle_spacer_bottom
+  - wheel_body
+  - retainer_cap
+  - axle_spacer_top
+  hardware:
+  - m8_axle_bolt
+  - m8_washer
+  - bearing_608
+  tool: null
+- n: '7'
+  text: Place the second ISO 7089 M8 washer on the outside of the second bracket arm
+    and thread on the ISO 10511 M8 nylon-insert locknut. Tighten firmly so the bracket
+    clamps squarely onto the spacers and bearing inner races. Spin the wheel by hand
+    to confirm it rotates freely with zero rubbing against the bracket.
+  parts:
+  - wheel_body
+  hardware:
+  - m8_washer
+  - m8_locknut
+  tool: 6 mm hex key and 13 mm wrench

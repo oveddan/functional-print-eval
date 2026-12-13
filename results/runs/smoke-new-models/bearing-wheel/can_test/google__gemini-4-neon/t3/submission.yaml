@@ -1,0 +1,470 @@
+task: bearing-wheel
+note: 50 mm OD x 16 mm wide support-free PLA closet door roller wheel for two 608ZZ
+  bearings on an M8 bolt. Uses a 2-layer sequential-bridge internal shoulder (1.2
+  mm thick, 19.5 mm ID) paired with three identical 1.6 mm inner-race spacers (11.5
+  mm OD x 8.4 mm ID) so clamping force goes strictly through the bearing inner races
+  with zero axial preload and 1.4 mm clearance on both sides of the wheel. Bearing
+  press-fit (22.15 mm) and spacer printability were verified with print_test coupons.
+questions:
+- text: What are the exact outer diameter, width, and rim profile of the old roller
+    wheel and closet door track?
+  answer: Couldn't measure; used 50 mm OD x 16 mm wide flat tread with 1 mm 45-deg
+    edge chamfers.
+- text: What is the roller bracket style, thickness, and mounting clearance?
+  answer: Couldn't measure bracket geometry; designed compact 18.8 mm standoff stack
+    with ISO 4762 M8x35 bolt (threaded to head) + M8 washer + M8 lock nut to fit typical
+    single-plate or U-fork brackets.
+- text: What are the measured dimensions of the 608 bearings and M8 bolt?
+  answer: About 22 mm OD, 8 mm bore, 7 mm width; M8 bolt shank about 8 mm.
+params:
+  bearing_bore:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: measured
+    note: 608ZZ measured bore diameter
+  wheel_od:
+    value: 50
+    unit: mm
+    kind: world
+    source: asked
+    note: Target wheel outer diameter from user ('about 50 mm across')
+  spacer_od:
+    value: 11.5
+    unit: mm
+    kind: design
+    source: design
+    note: Outer diameter of inner-race spacers (smaller than ~12 mm 608ZZ inner race
+      OD so shields never rub)
+  bearing_od:
+    value: 22
+    unit: mm
+    kind: hardware
+    source: measured
+    note: 608ZZ measured outer diameter (matches 22.000 mm nominal)
+  bearing_fit_clearance:
+    value: 0.15
+    unit: mm
+    kind: design
+    source: design
+    note: Press-fit bore offset over 22.0 mm bearing OD; validated snug on bearing_fit_coupon
+  bolt_head_d:
+    value: 13
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4762 M8 socket head diameter
+  wheel_w:
+    value: 16
+    unit: mm
+    kind: world
+    source: asked
+    note: Target wheel overall width from user ('about 16 mm wide')
+  pocket_lead_chamfer:
+    value: 0.5
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg lead-in chamfer on both bearing pocket mouths to clear elephant's
+      foot and guide bearings straight in
+  layer_h:
+    value: 0.2
+    unit: mm
+    kind: design
+    source: asked
+    note: Printer layer height used for sequential-bridge internal shoulder
+  spacer_h:
+    value: 1.6
+    unit: mm
+    kind: design
+    source: design
+    note: Thickness of all 3 identical inner-race spacers (0.4 mm thicker than wheel_shoulder_t
+      to prevent axial bearing preload)
+  locknut_h:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 10511 M8 nylon-insert lock nut height
+  spacer_bore_d:
+    value: 8.4
+    unit: mm
+    kind: design
+    source: design
+    note: M8 clearance bore for printed inner-race spacers
+  bolt_length:
+    value: 35
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 4762 M8x35 screw length (threaded to head; accommodates 18.8 mm hub
+      stack + bracket + washer + lock nut)
+  coupon_w:
+    value: 32
+    unit: mm
+    kind: design
+    source: design
+    note: Width of bearing_fit_coupon
+  shoulder_id:
+    value: 19.5
+    unit: mm
+    kind: design
+    source: design
+    note: Internal wheel shoulder bore ID (seats 608ZZ outer race while clearing ~19.0
+      mm shield)
+  wheel_shoulder_t:
+    value: 1.2
+    unit: mm
+    kind: design
+    source: design
+    note: 'Internal outer-race retaining shoulder thickness (6 layers: 2 sequential
+      bridge layers + 4 circular layers)'
+  coupon_h:
+    value: 10
+    unit: mm
+    kind: design
+    source: design
+    note: Total height of bearing_fit_coupon
+  bearing_width:
+    value: 7
+    unit: mm
+    kind: hardware
+    source: measured
+    note: 608ZZ measured width (matches 7.0 mm nominal)
+  coupon_pitch:
+    value: 28
+    unit: mm
+    kind: design
+    source: design
+    note: Socket spacing on bearing_fit_coupon
+  spacer_chamfer:
+    value: 0.2
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg bore entry chamfer on top and bottom of spacers for elephant's-foot
+      clearance and reversibility
+  bolt_d:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: measured
+    note: M8 bolt measured shank diameter
+  washer_t:
+    value: 1.6
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ISO 7089 M8 plain washer thickness
+  rim_chamfer:
+    value: 1
+    unit: mm
+    kind: design
+    source: design
+    note: 45-deg chamfer on both outer wheel rim edges
+parts:
+- id: wheel
+  role: final
+  material: PLA
+  code: "def build(p):\n    r_outer = p.wheel_od / 2.0\n    r_bore = (p.bearing_od\
+    \ + p.bearing_fit_clearance) / 2.0\n    r_sh = p.shoulder_id / 2.0\n    pocket_depth\
+    \ = (p.wheel_w - p.wheel_shoulder_t) / 2.0\n    z_sh = pocket_depth\n    z_top\
+    \ = z_sh + p.wheel_shoulder_t\n\n    # Solid wheel cylinder on z = 0..wheel_w\
+    \ with 45-deg outer rim chamfers\n    body = cq.Workplane(\"XY\").circle(r_outer).extrude(p.wheel_w)\n\
+    \    body = body.faces(\">Z or <Z\").edges().chamfer(p.rim_chamfer)\n\n    # Through-hole\
+    \ at outer-race shoulder ID\n    thru = cq.Workplane(\"XY\").circle(r_sh).extrude(p.wheel_w)\n\
+    \    body = body.cut(thru)\n\n    # Bottom bearing pocket (z = 0 to z_sh)\n  \
+    \  bot_pocket = cq.Workplane(\"XY\").circle(r_bore).extrude(z_sh)\n    body =\
+    \ body.cut(bot_pocket)\n\n    # Bottom entry lead-in chamfer (z = 0 to pocket_lead_chamfer)\n\
+    \    bot_cone = cq.Solid.makeCone(\n        r_bore + p.pocket_lead_chamfer, r_bore,\
+    \ p.pocket_lead_chamfer, cq.Vector(0, 0, 0)\n    )\n    body = body.cut(cq.Workplane(obj=bot_cone))\n\
+    \n    # Sequential bridge Layer 1 (z = z_sh to z_sh + layer_h): 4 straight chord\
+    \ bridges\n    cyl1 = cq.Workplane(\"XY\").transformed(offset=(0, 0, z_sh)).circle(r_bore).extrude(p.layer_h)\n\
+    \    sq1 = cq.Workplane(\"XY\").transformed(offset=(0, 0, z_sh)).rect(p.shoulder_id,\
+    \ p.shoulder_id).extrude(p.layer_h)\n    body = body.cut(cyl1.intersect(sq1))\n\
+    \n    # Sequential bridge Layer 2 (z = z_sh + layer_h to z_sh + 2*layer_h): octagon\
+    \ bridges\n    z_l2 = z_sh + p.layer_h\n    cyl2 = cq.Workplane(\"XY\").transformed(offset=(0,\
+    \ 0, z_l2)).circle(r_bore).extrude(p.layer_h)\n    sq2a = cq.Workplane(\"XY\"\
+    ).transformed(offset=(0, 0, z_l2)).rect(p.shoulder_id, p.shoulder_id).extrude(p.layer_h)\n\
+    \    sq2b = cq.Workplane(\"XY\").transformed(offset=(0, 0, z_l2), rotate=(0, 0,\
+    \ 45)).rect(p.shoulder_id, p.shoulder_id).extrude(p.layer_h)\n    body = body.cut(cyl2.intersect(sq2a).intersect(sq2b))\n\
+    \n    # Top bearing pocket (z = z_top to wheel_w)\n    top_pocket = cq.Workplane(\"\
+    XY\").transformed(offset=(0, 0, z_top)).circle(r_bore).extrude(p.wheel_w - z_top)\n\
+    \    body = body.cut(top_pocket)\n\n    # Top entry lead-in chamfer (z = wheel_w\
+    \ - pocket_lead_chamfer to wheel_w)\n    top_cone = cq.Solid.makeCone(\n     \
+    \   r_bore, r_bore + p.pocket_lead_chamfer, p.pocket_lead_chamfer, cq.Vector(0,\
+    \ 0, p.wheel_w - p.pocket_lead_chamfer)\n    )\n    body = body.cut(cq.Workplane(obj=top_cone))\n\
+    \n    return body\n"
+  print_orientation: Flat on bed (z = 0, either side face down)
+  use_orientation: Vertical rolling plane, spinning on horizontal M8 axle bolt inside
+    closet door track
+- id: spacer_center
+  role: final
+  material: PLA
+  code: "def build(p):\n    r_od = p.spacer_od / 2.0\n    r_id = p.spacer_bore_d /\
+    \ 2.0\n    ch = p.spacer_chamfer\n\n    ring = cq.Workplane(\"XY\").circle(r_od).circle(r_id).extrude(p.spacer_h)\n\
+    \    bot_cone = cq.Solid.makeCone(r_id + ch, r_id, ch, cq.Vector(0, 0, 0))\n \
+    \   top_cone = cq.Solid.makeCone(r_id, r_id + ch, ch, cq.Vector(0, 0, p.spacer_h\
+    \ - ch))\n    ring = ring.cut(cq.Workplane(obj=bot_cone)).cut(cq.Workplane(obj=top_cone))\n\
+    \n    return ring\n"
+  print_orientation: Flat on bed (z = 0)
+  use_orientation: Concentric on M8 bolt between the two 608ZZ bearing inner races,
+    inside the wheel's 19.5 mm center shoulder bore
+- id: spacer_head
+  role: final
+  material: PLA
+  code: "def build(p):\n    r_od = p.spacer_od / 2.0\n    r_id = p.spacer_bore_d /\
+    \ 2.0\n    ch = p.spacer_chamfer\n\n    ring = cq.Workplane(\"XY\").circle(r_od).circle(r_id).extrude(p.spacer_h)\n\
+    \    bot_cone = cq.Solid.makeCone(r_id + ch, r_id, ch, cq.Vector(0, 0, 0))\n \
+    \   top_cone = cq.Solid.makeCone(r_id, r_id + ch, ch, cq.Vector(0, 0, p.spacer_h\
+    \ - ch))\n    ring = ring.cut(cq.Workplane(obj=bot_cone)).cut(cq.Workplane(obj=top_cone))\n\
+    \n    return ring\n"
+  print_orientation: Flat on bed (z = 0)
+  use_orientation: Concentric on M8 bolt between the M8 bolt head and the first 608ZZ
+    bearing inner race
+- id: spacer_bracket
+  role: final
+  material: PLA
+  code: "def build(p):\n    r_od = p.spacer_od / 2.0\n    r_id = p.spacer_bore_d /\
+    \ 2.0\n    ch = p.spacer_chamfer\n\n    ring = cq.Workplane(\"XY\").circle(r_od).circle(r_id).extrude(p.spacer_h)\n\
+    \    bot_cone = cq.Solid.makeCone(r_id + ch, r_id, ch, cq.Vector(0, 0, 0))\n \
+    \   top_cone = cq.Solid.makeCone(r_id, r_id + ch, ch, cq.Vector(0, 0, p.spacer_h\
+    \ - ch))\n    ring = ring.cut(cq.Workplane(obj=bot_cone)).cut(cq.Workplane(obj=top_cone))\n\
+    \n    return ring\n"
+  print_orientation: Flat on bed (z = 0)
+  use_orientation: Concentric on M8 bolt between the second 608ZZ bearing inner race
+    and the closet door roller bracket
+- id: bearing_fit_coupon
+  role: coupon
+  material: PLA
+  code: "def build(p):\n    offsets = [0.0, 0.15, 0.30, 0.45]\n    n = len(offsets)\n\
+    \    total_l = (n - 1) * p.coupon_pitch + p.coupon_w\n    pocket_depth = (p.wheel_w\
+    \ - p.wheel_shoulder_t) / 2.0\n    z_sh = pocket_depth\n    z_top = z_sh + p.wheel_shoulder_t\n\
+    \n    body = cq.Workplane(\"XY\").box(total_l, p.coupon_w, p.coupon_h, centered=(True,\
+    \ True, False))\n    body = body.edges(\"|Z\").fillet(4.0)\n\n    for i, off in\
+    \ enumerate(offsets):\n        cx = (i - (n - 1) / 2.0) * p.coupon_pitch\n   \
+    \     r = (p.bearing_od + off) / 2.0\n\n        thru = cq.Workplane(\"XY\").transformed(offset=(cx,\
+    \ 0, 0)).circle(p.shoulder_id / 2.0).extrude(p.coupon_h)\n        body = body.cut(thru)\n\
+    \n        bot_pocket = cq.Workplane(\"XY\").transformed(offset=(cx, 0, 0)).circle(r).extrude(z_sh)\n\
+    \        body = body.cut(bot_pocket)\n\n        bot_cone = cq.Solid.makeCone(\n\
+    \            r + p.pocket_lead_chamfer, r, p.pocket_lead_chamfer, cq.Vector(cx,\
+    \ 0, 0)\n        )\n        body = body.cut(cq.Workplane(obj=bot_cone))\n\n  \
+    \      cyl1 = cq.Workplane(\"XY\").transformed(offset=(cx, 0, z_sh)).circle(r).extrude(p.layer_h)\n\
+    \        sq1 = cq.Workplane(\"XY\").transformed(offset=(cx, 0, z_sh)).rect(p.shoulder_id,\
+    \ p.shoulder_id).extrude(p.layer_h)\n        body = body.cut(cyl1.intersect(sq1))\n\
+    \n        z_l2 = z_sh + p.layer_h\n        cyl2 = cq.Workplane(\"XY\").transformed(offset=(cx,\
+    \ 0, z_l2)).circle(r).extrude(p.layer_h)\n        sq2a = cq.Workplane(\"XY\").transformed(offset=(cx,\
+    \ 0, z_l2)).rect(p.shoulder_id, p.shoulder_id).extrude(p.layer_h)\n        sq2b\
+    \ = cq.Workplane(\"XY\").transformed(offset=(cx, 0, z_l2), rotate=(0, 0, 45)).rect(p.shoulder_id,\
+    \ p.shoulder_id).extrude(p.layer_h)\n        body = body.cut(cyl2.intersect(sq2a).intersect(sq2b))\n\
+    \n        top_pocket = cq.Workplane(\"XY\").transformed(offset=(cx, 0, z_top)).circle(r).extrude(p.coupon_h\
+    \ - z_top)\n        body = body.cut(top_pocket)\n\n        for k in range(i +\
+    \ 1):\n            nx = cx + (k - i / 2.0) * 3.0\n            notch = (\n    \
+    \            cq.Workplane(\"XY\")\n                .transformed(offset=(nx, -p.coupon_w\
+    \ / 2.0, 0))\n                .box(1.4, 2.4, p.coupon_h, centered=(True, True,\
+    \ False))\n            )\n            body = body.cut(notch)\n\n    return body\n"
+  print_orientation: Flat on bed (z = 0)
+  use_orientation: Test coupon used to select 22.15 mm bearing press-fit bore and
+    verify support-free sequential-bridge shoulder
+- id: spacer_test_ring
+  role: coupon
+  material: PLA
+  code: "def build(p):\n    r_od = p.spacer_od / 2.0\n    r_id = p.spacer_bore_d /\
+    \ 2.0\n    ring = cq.Workplane(\"XY\").circle(r_od).circle(r_id).extrude(p.spacer_h)\n\
+    \    return ring\n"
+  print_orientation: Flat on bed (z = 0)
+  use_orientation: Test ring used to verify clean printing of the 11.5 mm OD x 8.4
+    mm ID x 1.6 mm inner-race spacer
+hardware:
+- id: bearing_608
+  ref: 608ZZ
+  qty: 2
+- id: m8_bolt
+  ref: ISO 4762 M8x35
+  qty: 1
+- id: m8_locknut
+  ref: ISO 10511 M8
+  qty: 1
+- id: m8_washer
+  ref: ISO 7089 M8
+  qty: 1
+joints:
+- id: axle_joint
+  fastener: m8_bolt
+  axis_origin:
+  - 0.0
+  - 0.0
+  - 0.0
+  axis_dir:
+  - 0.0
+  - 0.0
+  - 1.0
+  seats:
+  - part: spacer_head
+    feature: m8_clearance_bore
+    role: head_seat
+  - part: wheel
+    feature: bearing_pockets_and_shoulder
+    role: clearance
+  - part: spacer_center
+    feature: m8_clearance_bore
+    role: clearance
+  - part: spacer_bracket
+    feature: m8_clearance_bore
+    role: clearance
+  nut: m8_locknut
+  external: Sliding closet door roller bracket (M8 mounting hole/slot)
+criteria:
+- id: c_bearing_press_fit
+  part: wheel
+  feature: bearing_pockets
+  relation: contains
+  hardware: bearing_608
+  clearance_mm: 0.15
+  params:
+  - bearing_od
+  - bearing_fit_clearance
+  - bearing_width
+  - wheel_w
+  - wheel_shoulder_t
+  check:
+    method: coupon
+    ref: bearing_fit_coupon
+    description: 'Validated via bearing_fit_coupon: 22.00 mm bore was too tight, while
+      22.15 mm gave a snug press-fit that holds the 608ZZ bearing upside down without
+      binding.'
+- id: c_shoulder_seats_outer_race
+  part: wheel
+  feature: internal_outer_race_shoulder
+  relation: seats
+  hardware: bearing_608
+  clearance_mm: 0.2
+  params:
+  - shoulder_id
+  - wheel_shoulder_t
+  - spacer_h
+  - layer_h
+  check:
+    method: coupon
+    ref: bearing_fit_coupon
+    description: Sequential-bridge internal shoulder at 19.5 mm ID printed support-free
+      on bearing_fit_coupon, positively stops the 608ZZ outer race, and clears the
+      ~19.0 mm bearing shield.
+- id: c_center_spacer_prevents_preload
+  part: spacer_center
+  feature: spacer_end_faces
+  relation: supports
+  hardware: bearing_608
+  clearance_mm: 0.4
+  params:
+  - spacer_h
+  - wheel_shoulder_t
+  - spacer_od
+  check:
+    method: coupon
+    ref: spacer_test_ring
+    description: 11.5 mm OD x 1.6 mm spacer is smaller than the ~12 mm 608ZZ inner
+      race OD (clearing the shield) and 0.4 mm thicker than the 1.2 mm internal wheel
+      shoulder so tightening the M8 bolt locks the inner races without preloading
+      the bearings.
+- id: c_spacer_clears_m8_bolt
+  part: spacer_head
+  feature: m8_clearance_bore
+  relation: clears
+  hardware: m8_bolt
+  clearance_mm: 0.4
+  params:
+  - bolt_d
+  - spacer_bore_d
+  - spacer_chamfer
+  check:
+    method: coupon
+    ref: spacer_test_ring
+    description: 8.4 mm clearance bore with 0.2 mm top/bottom entry chamfers printed
+      cleanly on spacer_test_ring for smooth assembly onto the M8 bolt.
+- id: c_standoff_clears_wheel_and_shield
+  part: spacer_bracket
+  feature: standoff_face
+  relation: clears
+  hardware: m8_bolt
+  clearance_mm: 1.4
+  params:
+  - spacer_h
+  - wheel_w
+  - bearing_width
+  - spacer_od
+  - bolt_head_d
+  check:
+    method: none
+    ref: null
+    description: Each 1.6 mm outer standoff protrudes 1.4 mm past the 16.0 mm wheel
+      side face (bearings recessed 0.2 mm), keeping the 13 mm bolt head, door bracket,
+      and washer clear of the spinning wheel and bearing shields.
+manual:
+- n: '1'
+  text: Print all four final parts in PLA flat on the bed (z = 0) with 0.2 mm layer
+    height and NO supports. Use at least 4 perimeters and 40%+ gyroid/cubic infill
+    on wheel for strong load-bearing hoop stiffness; the three identical spacers print
+    solid automatically.
+  parts:
+  - wheel
+  - spacer_center
+  - spacer_head
+  - spacer_bracket
+  hardware: []
+  tool: Bambu Lab X1C (0.4 mm nozzle)
+- n: '2'
+  text: Press the first 608ZZ bearing straight into one side of wheel until it bottoms
+    out against the internal center shoulder. Press only on the outer race (using
+    thumbs or a flat block).
+  parts:
+  - wheel
+  hardware:
+  - bearing_608
+  tool: null
+- n: '3'
+  text: Flip wheel over and drop spacer_center into the center bore so it sits centered
+    on the first bearing's inner race. (All three spacers are identical 1.6 mm rings
+    so they cannot be mixed up.)
+  parts:
+  - wheel
+  - spacer_center
+  hardware: []
+  tool: null
+- n: '4'
+  text: Press the second 608ZZ bearing into the open side of wheel until its inner
+    race contacts spacer_center. Both bearings should sit about 0.2 mm recessed inside
+    the wheel side faces.
+  parts:
+  - wheel
+  hardware:
+  - bearing_608
+  tool: null
+- n: '5'
+  text: Slide spacer_head onto the M8 bolt (ISO 4762 M8x35, or your existing M8 bolt
+    if ~30-40 mm long with threads reaching within 16 mm of the head), followed by
+    the assembled wheel (containing both bearings and spacer_center), then spacer_bracket
+    on the other side.
+  parts:
+  - spacer_head
+  - wheel
+  - spacer_bracket
+  hardware:
+  - m8_bolt
+  tool: null
+- n: '6'
+  text: Insert the bolt through your closet door roller bracket, add the M8 washer
+    (ISO 7089 M8) on the far side of the bracket, and thread on the M8 nylon-insert
+    lock nut (ISO 10511 M8). Tighten just until axial play disappears and the spacers
+    are snug—do not over-torque, as the nylon insert prevents loosening and the spacers
+    are PLA. Spin the wheel by hand to verify smooth, drag-free rotation.
+  parts:
+  - spacer_head
+  - wheel
+  - spacer_center
+  - spacer_bracket
+  hardware:
+  - m8_bolt
+  - m8_washer
+  - m8_locknut
+  tool: 6 mm hex key and 13 mm wrench

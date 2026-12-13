@@ -1,0 +1,194 @@
+task: nut-knob/M5
+note: One-piece, 30 mm six-scallop hand knob for an ISO 4032 M5 nut. The 8.10 mm hex
+  pocket matches the snug coupon that held the actual nut when inverted and shaken.
+  The nut seats 0.9 mm below the opening on a 4.4 mm-thick shoulder, with a 5.6 mm
+  through-bore for the bolt.
+questions: []
+params:
+  knob_od:
+    value: 30
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_count:
+    value: 6
+    unit: count
+    kind: design
+    source: design
+    note: ''
+  scallop_center_r:
+    value: 16.7
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  scallop_r:
+    value: 4.8
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  nut_af:
+    value: 8
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  nut_h:
+    value: 4.7
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  bolt_d:
+    value: 5
+    unit: mm
+    kind: hardware
+    source: catalog
+    note: ''
+  socket_af:
+    value: 8.1
+    unit: mm
+    kind: design
+    source: design
+    note: Actual printed setting reported for fit-815; snug hand insertion, retained
+      when inverted and shaken.
+  bore_extra:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: Diametral allowance.
+  floor_t:
+    value: 4.4
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  nut_recess:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  entry_h:
+    value: 0.6
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+  entry_af_extra:
+    value: 0.9
+    unit: mm
+    kind: design
+    source: design
+    note: ''
+parts:
+- id: knob
+  role: final
+  material: PLA
+  code: "def build(p):\n    import math\n    h=p.floor_t+p.nut_h+p.nut_recess\n  \
+    \  k=2/math.sqrt(3)\n    body=cq.Workplane('XY').circle(p.knob_od/2).extrude(h)\n\
+    \    for i in range(int(p.scallop_count)):\n        a=2*math.pi*i/p.scallop_count\n\
+    \        x=p.scallop_center_r*math.cos(a)\n        y=p.scallop_center_r*math.sin(a)\n\
+    \        grip=cq.Workplane('XY',origin=(x,y,-1)).circle(p.scallop_r).extrude(h+2)\n\
+    \        body=body.cut(grip)\n    bore=cq.Workplane('XY',origin=(0,0,-1)).circle((p.bolt_d+p.bore_extra)/2).extrude(h+2)\n\
+    \    socket=cq.Workplane('XY',origin=(0,0,p.floor_t)).polygon(6,p.socket_af*k).extrude(p.nut_h+p.nut_recess-p.entry_h)\n\
+    \    lead=(cq.Workplane('XY',origin=(0,0,h-p.entry_h)).polygon(6,p.socket_af*k).workplane(offset=p.entry_h).polygon(6,(p.socket_af+p.entry_af_extra)*k).loft(combine=False))\n\
+    \    return body.cut(bore).cut(socket.union(lead))"
+  print_orientation: Flat back at z=0 on the bed, hex opening up. No supports. Use
+    the same filament, slicer profile, and wall count as the fit coupons.
+  use_orientation: For ordinary clamping on a projecting bolt, face the recessed nut
+    opening toward the clamped item. The bolt enters from the nut-pocket side and
+    exits the flat back.
+hardware:
+- id: m5-nut
+  ref: ISO 4032 M5
+  qty: 1
+joints: []
+criteria:
+- id: hand-fit
+  part: knob
+  feature: Hex press pocket and lead-in
+  relation: engages
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - socket_af
+  - nut_af
+  - entry_h
+  - entry_af_extra
+  check:
+    method: coupon
+    ref: fit-815
+    description: Actual 8.10 mm coupon seated snugly and retained the nut when inverted
+      and shaken. Repeat with the finished knob.
+- id: recess
+  part: knob
+  feature: Recessed pocket and solid shoulder around bore
+  relation: seats
+  hardware: m5-nut
+  clearance_mm: null
+  params:
+  - nut_h
+  - nut_recess
+  - floor_t
+  - bolt_d
+  - bore_extra
+  check:
+    method: measure
+    ref: null
+    description: Verify the nut is below the opening and seated flat on the shoulder.
+      The nut cannot pass through the smaller bore.
+- id: through-bolt
+  part: knob
+  feature: Axial through-bore behind nut
+  relation: clears
+  hardware: null
+  clearance_mm: null
+  params:
+  - bolt_d
+  - bore_extra
+  - floor_t
+  check:
+    method: measure
+    ref: null
+    description: Thread the intended M5 bolt all the way through the nut and verify
+      its tip can emerge from the flat back without rubbing the plastic.
+manual:
+- n: '1'
+  text: Print the knob flat-back down with the hex pocket facing up, at 0.2 mm layers
+    and with supports off. Use the coupon's slicer profile. Let the print cool fully.
+  parts:
+  - knob
+  hardware: []
+  tool: null
+- n: '2'
+  text: Set the knob flat-back down on a firm surface. Align the nut flats with the
+    pocket and press the nut straight in with your thumb until it stops on the shoulder.
+    It should sit entirely below the rim. Do not hammer it or add glue.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '3'
+  text: Invert the knob and give it a light shake to verify retention. Thread your
+    existing M5 bolt in from the pocket side and verify it passes through the nut
+    and can emerge out the flat back. If the tip must protrude in service, check that
+    more than 10 mm of bolt projects from the mating surface and that the threads
+    reach the nut.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null
+- n: '4'
+  text: Install with the pocket side facing the clamped item so tightening loads the
+    nut against the printed shoulder. Tighten by hand using the scalloped rim.
+  parts:
+  - knob
+  hardware:
+  - m5-nut
+  tool: null
