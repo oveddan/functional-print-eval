@@ -123,6 +123,10 @@ export function rich(text) {
   return out;
 }
 
+// A reason as a reader sees it: without the grader's own id after it, "… cut through it (bridges), over the seat…".
+// Only a lone lower-case id in brackets goes; "(round 3)" or a sentence in brackets stays.
+export const readerReason = (text) => String(text ?? "").replace(/ \([a-z][a-z0-9_]*\)(?=$|[.,;:])/g, "");
+
 export const plainText = (text) => String(text ?? "").replace(/`/g, "");
 
 // Prose from the data that still says "coupon" for a test print. Only the word standing alone changes: a model's own

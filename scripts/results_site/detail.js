@@ -3,15 +3,23 @@
 // Built from data/trials/<slug>.json, fetched when the trial is opened.
 
 import {
-  h, add, clear, icon, badge, VERDICT, ISSUE_VERDICT, money, int, tokens, duration, grams, dateOnly, copyButton, plural,
+  h, add, clear, icon, badge, VERDICT, ISSUE_VERDICT, money, int, tokens, duration, grams, dateOnly, copyButton, plural, readerReason,
 } from "./util.js";
 import { sceneIntro, fitCaption, fitControls, noSceneNote } from "./fit.js";
-import { timelineControl, phaseInUrl } from "./timeline.js";
+import { timelineControl, phaseInUrl, ownPhase, stepName } from "./timeline.js";
 
 let viewer = null;       // the open 3D view's controller, if any
 let mountSeq = 0;        // goes up at every teardown and every 3D mount: a mount that finishes after the view moved on is stale
 let prefer3d = false;    // the reader chose 3D: keep it across parts and trials until they go back to the picture
 let systemPrompts = null;
+// The timeline step the open trial is showing: { phase, own, at, of }. own is the opened trial's own design. While the
+// step shown is another one (its second print, say), the header, the sticky bar and the checks name that step and
+// show its verdict, and the opened trial's verdict is set below it: a shared ?phase= link never puts one design's
+// picture under another design's verdict.
+let stepShown = null;
+const otherStep = () => (stepShown && stepShown.phase !== stepShown.own ? stepShown : null);
+const ownDesignName = (own) => (own?.kind === "design" ? stepName(own).charAt(0).toLowerCase() + stepName(own).slice(1) : "");
+const ownWords = (own) => (/print$/.test(ownDesignName(own)) ? `This trial's own design, the ${ownDesignName(own)}` : "This trial's own design");
 
 export function teardown() {
   mountSeq += 1;
@@ -43,6 +51,7 @@ function barOf(row, context) {
     : h("span", { class: "td-pos" }, context.ready ? "Not in the list now shown" : "");
   return h("div", { class: "td-bar" },
     h("div", { class: "td-nav" }, nav(context.prev, "Previous trial in the list", "prev"), nav(context.next, "Next trial in the list", "next"), position),
+    barWhat(row),
     h("div", { class: "td-actions" },
       copyButton(() => {
         const url = new URL(context.listHref({ trial: row.slug }), location.href);
@@ -50,6 +59,47 @@ function barOf(row, context) {
         return url.href;
       }, "Copy link"),
       h("button", { type: "button", class: "btn btn-icon", "aria-label": "Close", title: "Close (Esc)", onclick: context.close }, icon("close"))));
+}
+
+const issueList = (row) => (row.issues?.length
+  ? h("ul", { class: "td-issues" }, row.issues.map((issue) => h("li", { class: VERDICT[ISSUE_VERDICT[issue.kind]]?.cls || "" }, icon(VERDICT[ISSUE_VERDICT[issue.kind]]?.icon || "bang"), h("span", {}, readerReason(issue.reason)))))
+  : null);
+
+// What the sticky bar says once the header has scrolled away: the trial, and the verdict of the design now shown.
+function barWhat(row) {
+  const name = h("span", { class: "td-bar-name" }, `${row.model_short}, ${lowerFirst(row.title || `Trial ${row.trial}`)}`);
+  if (!stepShown) return h("div", { class: "td-bar-what" }, name, badge(row.verdict, { small: true }));
+  const { phase, own } = stepShown;
+  const other = otherStep();
+  return h("div", { class: `td-bar-what${other ? " td-bar-other" : ""}` }, name,
+    h("span", { class: "td-bar-step" }, h("strong", {}, stepName(phase)), phase.kind === "design" ? badge(phase.verdict, { small: true }) : null),
+    other ? h("span", { class: "td-bar-own" }, `${ownDesignName(own) || "this trial's design"}: ${VERDICT[row.verdict].label.toLowerCase()}`) : null);
+}
+
+// The header's verdict. On the opened trial's own design it is that trial's; on another step it is the step's, with
+// the opened trial's verdict under it, smaller.
+function verdictOf(row, context) {
+  const other = otherStep();
+  if (!other) return h("div", { class: "td-verdict", title: context.meta.definitions?.[row.verdict] || "" }, badge(row.verdict), issueList(row));
+  const { phase, own, at, of } = other;
+  return h("div", { class: "td-verdict td-verdict-step" },
+    h("p", { class: "td-step-now" }, h("span", { class: "td-step-count" }, `Showing step ${at + 1} of ${of}`), h("strong", {}, stepName(phase)),
+      phase.kind === "design" ? badge(phase.verdict) : h("span", { class: "td-step-count" }, "a step with no design, so no verdict")),
+    phase.kind === "design" ? h("p", { class: "td-step-line" }, readerReason(phase.line)) : null,
+    h("div", { class: "td-own" }, h("span", { class: "td-own-label" }, `${ownWords(own)}:`), badge(row.verdict, { small: true }), issueList(row)));
+}
+
+// The step changed: the header, the sticky bar and the tags on the sections below say what is now shown.
+function showStep(body, row, context, step) {
+  stepShown = step;
+  body.querySelector(".td-verdict")?.replaceWith(verdictOf(row, context));
+  body.querySelector(".td-bar-what")?.replaceWith(barWhat(row));
+  const other = otherStep();
+  const design = other?.phase.kind === "design";
+  for (const tag of body.querySelectorAll(".td-of")) {
+    tag.textContent = tag.dataset.of + (design ? `, not the ${lowerFirst(stepName(other.phase))} shown above` : "");
+    tag.classList.toggle("td-of-other", Boolean(design));
+  }
 }
 
 function crumbsOf(row, context) {
@@ -62,13 +112,11 @@ function crumbsOf(row, context) {
 
 export function renderDetailShell(body, row, context) {
   teardown();
-  const issues = row.issues?.length
-    ? h("ul", { class: "td-issues" }, row.issues.map((issue) => h("li", { class: VERDICT[ISSUE_VERDICT[issue.kind]]?.cls || "" }, icon(VERDICT[ISSUE_VERDICT[issue.kind]]?.icon || "bang"), h("span", {}, issue.reason))))
-    : null;
+  stepShown = null;
   const head = h("header", { class: "td-head" },
     crumbsOf(row, context),
     h("h2", { id: "trial-title", tabindex: "-1" }, `${row.model_short}, ${lowerFirst(row.title || `Trial ${row.trial}`)}`),
-    h("div", { class: "td-verdict", title: context.meta.definitions?.[row.verdict] || "" }, badge(row.verdict), issues),
+    verdictOf(row, context),
     row.counted ? null : h("p", { class: "td-excluded" }, h("span", { class: "tag tag-excluded" }, "Not counted"), " ", row.note || row.excluded_reason),
     KIND_NOTE[row.kind] ? h("p", { class: "td-kind" }, KIND_NOTE[row.kind]) : null);
   add(clear(body), barOf(row, context), head, h("div", { class: "td-content" }, h("p", { class: "td-loading loading", role: "status" }, "Loading this trial…")));
@@ -95,16 +143,29 @@ export function renderDetail(body, row, detail, context) {
 
 // A trial with more than one phase: the timeline, then the chosen phase where the picture and checks otherwise are.
 function renderWithTimeline(content, row, detail, context, phases) {
+  const own = ownPhase(phases, detail.slug);
+  const ownName = ownDesignName(own);
+  const paired = Boolean(ownName) && phases.some((phase) => phase.slug !== detail.slug);  // steps of another saved trial are in it
   const sections = lowerSections(row, detail, context);
+  // Which print each section further down belongs to, said on the section itself.
+  const fixed = sections.filter(([label]) => !PAIR_SECTIONS.includes(label));
+  if (paired) for (const [, el] of fixed) el.querySelector("h3")?.after(h("span", { class: "tag td-of", dataset: { of: `The ${ownName}'s` } }, `The ${ownName}'s`));
+  const names = fixed.map(([label]) => label);
+  const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0] || "";
+  const hint = !listed ? "" : paired ? `Further down, ${listed} are the ${ownName}'s, whichever step is picked.` : `Further down, ${listed} cover the whole trial, whichever step is picked.`;
+  const body = content.closest("#trial-body") || content.parentElement;
   let shown = 0;  // a slower phase (another trial's detail, still loading) mustn't draw over a later choice
-  const control = timelineControl(phases, detail.slug, (phase, now) => {
+  const control = timelineControl(phases, detail.slug, (phase, now, at) => {
     const turn = ++shown;
     teardown();
+    showStep(body, row, context, { phase, own, at, of: phases.length });
     drawPhase(control.panel, now, phase, row, detail, context, () => turn === shown);
-  });
-  add(content, requestBlock(detail), control.el, control.panel, tocOf(sections), sections.map(([, el]) => el));
+  }, hint);
+  add(content, requestBlock(detail), control.el, control.panel, tocOf(sections, paired ? `This trial, the ${ownName}:` : ""), sections.map(([, el]) => el));
   control.start(phaseInUrl(detail.slug));
 }
+
+const PAIR_SECTIONS = ["Second print", "The trial it retries", "First and second print"];  // about both prints, so never tagged with one
 
 function lowerSections(row, detail, context) {
   return [
@@ -116,8 +177,8 @@ function lowerSections(row, detail, context) {
   ].filter(([, el]) => el);
 }
 
-function tocOf(sections) {
-  return h("nav", { class: "td-toc", "aria-label": "Sections of this trial" }, sections.map(([label, el]) => h("button", {
+function tocOf(sections, label = "") {
+  return h("nav", { class: "td-toc", "aria-label": "Sections of this trial" }, label ? h("span", { class: "td-toc-label" }, label) : null, sections.map(([label, el]) => h("button", {
     type: "button", class: "toc-btn",
     onclick: () => {
       if (el.tagName === "DETAILS") el.open = true;
@@ -146,7 +207,7 @@ function drawPhase(panel, now, phase, row, detail, context, still) {
         onclick: (event) => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return; event.preventDefault(); context.openOther(sourceRow.slug); },
       }, `Open ${title}`, icon("arrow")));
     }
-    if (phase.kind === "design") designPhase(panel, sourceRow, source, context);
+    if (phase.kind === "design") designPhase(panel, sourceRow, source, context, phase);
     else if (phase.kind === "round") roundPhase(panel, sourceRow, source, phase);
     else if (phase.kind === "asked") askedPhase(panel, source, phase);
     else toldPhase(panel, source, phase);
@@ -158,10 +219,10 @@ function drawPhase(panel, now, phase, row, detail, context, still) {
   });
 }
 
-function designPhase(panel, row, detail, context) {
-  const media = mediaSection(row, detail);
+function designPhase(panel, row, detail, context, phase) {
+  const media = mediaSection(row, detail, { label: `What it designed: the ${lowerFirst(stepName(phase))}` });
   panel.classList.add("td-top");
-  add(panel, media.el, checksSection(detail, context, media));
+  add(panel, media.el, checksSection(detail, context, media, phase));
 }
 
 // A round of test prints the model asked for: a render of each piece beside what the simulated person said.
@@ -500,7 +561,7 @@ function checkCard(finding, media) {
     finding.view ? viewFigure(finding) : null,
     !finding.view && finding.meaning && finding.meaning !== finding.title ? h("p", { class: "check-meaning" }, finding.meaning) : null,
     finding.detail ? h("p", { class: "check-detail" }, h("span", { class: "check-label" }, "Found: "), finding.detail) : null,
-    diagnosis ? h("p", { class: "check-why" }, h("span", { class: "check-label" }, "Why: "), String(diagnosis.reason || diagnosis.text).replace(/\.$/, ""), ".",
+    diagnosis ? h("p", { class: "check-why" }, h("span", { class: "check-label" }, "Why: "), readerReason(String(diagnosis.reason || diagnosis.text).replace(/\.$/, "")), ".",
       diagnosis.kind === "decided" ? " Dan ruled that this kind of case fails." : diagnosis.kind === "gap" ? " No recorded test print decides it." : diagnosis.kind === "open" ? " Still to be decided." : "") : null,
     diagnosis?.would_help ? h("p", { class: "check-why" }, h("span", { class: "check-label" }, "What would have helped: "), diagnosis.would_help) : null,
     finding.reference ? referenceFigure(finding.reference) : null,
@@ -516,15 +577,28 @@ function fold(summary, ...kids) {
   return h("details", { class: "fold" }, h("summary", {}, summary), kids);
 }
 
-function checksSection(detail, context, media) {
-  const box = h("section", { class: "td-checks", "aria-label": "Checks" });
+// A line of check titles: a check that runs once per part is said once, with its parts, not once per part.
+function titlesOnce(findings) {
+  const parts = new Map();
+  for (const finding of findings) {
+    const title = finding.title || finding.check;
+    if (!parts.has(title)) parts.set(title, []);
+    if (finding.part && finding.part !== "-") parts.get(title).push(finding.part);
+  }
+  return [...parts].map(([title, on]) => (on.length > 1 ? `${title} (${on.length} parts: ${on.join(", ")})` : title)).join(", ");
+}
+
+// phase: the timeline step these checks belong to, when the trial has a timeline: the heading names it.
+function checksSection(detail, context, media, phase = null) {
+  const heading = phase ? `Checks on the ${lowerFirst(stepName(phase))}` : "Checks";
+  const box = h("section", { class: "td-checks", "aria-label": heading });
   const counted = (detail.findings || []).filter((finding) => finding.counted);
   const uncounted = (detail.findings || []).filter((finding) => !finding.counted);
   const of = (state) => counted.filter((finding) => finding.state === state);
   const [failed, undecided, blocked, passed] = [of("fail"), of("not graded"), of("not reached"), of("pass")];
   const definitions = context.meta.definitions || {};
   const tally = [failed.length ? `${failed.length} fail` : null, undecided.length ? `${undecided.length} not graded` : null, blocked.length ? `${blocked.length} not reached` : null, `${passed.length} pass`].filter(Boolean).join(", ");
-  box.append(h("h3", { tabindex: "-1" }, "Checks"));
+  box.append(h("h3", { tabindex: "-1" }, heading, phase ? [" ", badge(phase.verdict, { small: true })] : null));
   if (detail.declined) {
     box.append(h("div", { class: "callout" },
       h("p", {}, h("strong", {}, "Declined. "), detail.handed_in?.text ? detail.handed_in.text + ". " : null, detail.declined_diagnosis?.reason ? detail.declined_diagnosis.reason.replace(/^Declined: /, "It ") + "." : null),
@@ -538,11 +612,11 @@ function checksSection(detail, context, media) {
   if (counted.length) box.append(h("p", { class: "section-note" }, `${plural(counted.length, "counted check")}: ${tally}.`));
   if (failed.length || undecided.length) box.append(h("ul", { class: "checks" }, [...failed, ...undecided].map((finding) => checkCard(finding, media))));
   if (blocked.length) {
-    box.append(fold([badge("not reached", { small: true }), ` ${plural(blocked.length, "check")} not reached: ${blocked.map((finding) => finding.title || finding.check).join(", ")}`],
+    box.append(fold([badge("not reached", { small: true }), ` ${plural(blocked.length, "check")} not reached: ${titlesOnce(blocked)}`],
       h("p", { class: "fine" }, definitions["not reached"]), h("ul", { class: "check-lines" }, blocked.map(checkLine))));
   }
   if (passed.length) {
-    box.append(fold([badge("pass", { small: true }), ` ${plural(passed.length, "check")} pass: ${passed.map((finding) => finding.title || finding.check).join(", ")}`],
+    box.append(fold([badge("pass", { small: true }), ` ${plural(passed.length, "check")} pass: ${titlesOnce(passed)}`],
       h("ul", { class: "check-lines" }, passed.map(checkLine))));
   }
   if (uncounted.length) {
@@ -644,7 +718,7 @@ function printColumn(title, detail, context, isCurrent) {
     h("div", { class: "pair-text" },
       h("p", { class: "pair-title" }, title, isCurrent ? h("small", {}, " (this one)") : null),
       h("p", {}, badge(detail.verdict)),
-      detail.issues?.length ? h("ul", { class: "td-issues" }, detail.issues.map((issue) => h("li", { class: VERDICT[ISSUE_VERDICT[issue.kind]]?.cls || "" }, icon(VERDICT[ISSUE_VERDICT[issue.kind]]?.icon || "bang"), h("span", {}, issue.reason)))) : null,
+      issueList(detail),
       isCurrent ? null : h("p", {}, h("a", { class: "btn", href: context.hrefFor({ trial: detail.slug }), onclick: open }, `Open the ${title.toLowerCase()}`, icon("arrow")))));
 }
 

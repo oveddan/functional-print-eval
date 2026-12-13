@@ -5,7 +5,7 @@
 // The phases come from the trial's own data (`timeline`, written by scripts/results_site_timeline.py). Nothing is
 // counted here except the checks at the bottom, which compare each label's number with the trial's own lists.
 
-import { h, add, clear, icon, badge, VERDICT } from "./util.js";
+import { h, add, clear, icon, badge, VERDICT, readerReason } from "./util.js";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,17 +33,25 @@ export function ownPhase(phases, slug) {
   return own.filter((phase) => phase.kind === "design").pop() || own.pop() || phases[phases.length - 1];
 }
 
+// A step's name without its verdict: "Second print" for "Second print: pass".
+export const stepName = (phase) => (phase.kind === "design" ? phase.label.split(": ")[0] : phase.label);
+
 function dotOf(phase, at) {
   const verdict = phase.kind === "design" ? VERDICT[phase.verdict] : null;
   return h("span", { class: "tl-dot", "aria-hidden": "true" }, verdict ? icon(verdict.icon) : String(at + 1));
 }
 
-// phases: the trial's timeline. onSelect(phase) draws that phase into the panel. Returns { el, panel, select }.
-export function timelineControl(phases, slug, onSelect) {
+// phases: the trial's timeline. onSelect(phase, now, at) draws that phase into the panel. hint says which sections
+// further down don't change with the step. Returns { el, panel, start }.
+export function timelineControl(phases, slug, onSelect, hint = "") {
   const id = (key) => `tl-tab-${key}`;
   const panel = h("div", { class: "tl-panel", id: "tl-panel", role: "tabpanel" });
   const steps = h("div", { class: "tl-steps", role: "tablist", "aria-label": "Timeline of this trial: pick a phase to see that version", "aria-orientation": "horizontal" });
+  const strip = h("div", { class: "tl-strip" }, steps);
+  const more = h("p", { class: "tl-more", hidden: true });
   const now = h("div", { class: "tl-now" });
+  // Said to a screen reader when the reader picks a step: the picture, the checks and the header all change with it.
+  const live = h("p", { class: "sr-only tl-live", role: "status", "aria-live": "polite" });
   const earlier = h("button", { type: "button", class: "btn btn-small tl-move" }, icon("prev"), "Earlier");
   const later = h("button", { type: "button", class: "btn btn-small tl-move" }, "Later", icon("next"));
   let current = -1;
@@ -52,7 +60,7 @@ export function timelineControl(phases, slug, onSelect) {
     const verdict = phase.kind === "design" ? VERDICT[phase.verdict] : null;
     const tab = h("button", {
       type: "button", role: "tab", id: id(phase.key), class: `tl-step tl-${phase.kind}${verdict ? ` ${verdict.cls}` : ""}`,
-      "aria-selected": "false", "aria-controls": "tl-panel", tabindex: "-1", title: phase.line,
+      "aria-selected": "false", "aria-controls": "tl-panel", tabindex: "-1", title: readerReason(phase.line),
     }, dotOf(phase, at), h("span", { class: "tl-label" }, phase.label));
     tab.addEventListener("click", () => select(at, { user: true }));
     return tab;
@@ -78,12 +86,25 @@ export function timelineControl(phases, slug, onSelect) {
     add(clear(now),
       h("p", { class: "tl-now-title" },
         h("span", { class: "tl-count" }, `Step ${at + 1} of ${phases.length}`),
-        h("strong", {}, phase.kind === "design" ? phase.label.split(": ")[0] : phase.label),
+        h("strong", {}, stepName(phase)),
         phase.kind === "design" ? badge(phase.verdict, { small: true }) : null),
-      h("p", { class: "tl-now-line" }, phase.line));
+      h("p", { class: "tl-now-line" }, readerReason(phase.line)));
     if (user) writePhase(slug, phase === ownPhase(phases, slug) ? "" : phase.key);
-    if (changed) onSelect(phase, now);
+    if (user && changed) live.textContent = `Now showing step ${at + 1} of ${phases.length}: ${phase.label}. ${readerReason(phase.line)}`;
+    if (changed) onSelect(phase, now, at);
   };
+
+  // The strip scrolls sideways when the steps don't fit (a phone): an edge that hides steps fades and carries an
+  // arrow, and a line under it says how many steps there are.
+  const cue = () => {
+    const hidden = steps.scrollWidth - steps.clientWidth > 4;
+    strip.classList.toggle("tl-more-left", hidden && steps.scrollLeft > 4);
+    strip.classList.toggle("tl-more-right", hidden && steps.scrollLeft < steps.scrollWidth - steps.clientWidth - 4);
+    more.hidden = !hidden;
+    if (hidden) more.textContent = `${phases.length} steps: swipe the row sideways, or use Earlier and Later, for the ones off screen.`;
+  };
+  steps.addEventListener("scroll", cue, { passive: true });
+  addEventListener("resize", cue);
 
   steps.addEventListener("keydown", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -98,8 +119,8 @@ export function timelineControl(phases, slug, onSelect) {
 
   add(steps, tabs);
   const el = h("section", { class: "tl", "aria-label": "Timeline" },
-    h("div", { class: "tl-head" }, h("h3", {}, "Timeline"), h("p", { class: "tl-hint" }, "Pick a step to see that version below. The sections after it stay with this trial.")),
-    steps,
+    h("div", { class: "tl-head" }, h("h3", {}, "Timeline"), h("p", { class: "tl-hint" }, "Pick a step to see it below. ", hint)),
+    strip, more, live,
     h("div", { class: "tl-foot" }, now, h("div", { class: "tl-moves" }, earlier, later)));
   return {
     el, panel,
@@ -107,7 +128,9 @@ export function timelineControl(phases, slug, onSelect) {
       const at = phases.findIndex((phase) => phase.key === key);
       select(at >= 0 ? at : phases.indexOf(ownPhase(phases, slug)));
       // The strip has no width until it's in the page: centre the chosen step once it has.
-      requestAnimationFrame(() => { const tab = tabs[current]; steps.scrollLeft = tab.offsetLeft - (steps.clientWidth - tab.offsetWidth) / 2; });
+      const settle = () => { const tab = tabs[current]; steps.scrollLeft = tab.offsetLeft - (steps.clientWidth - tab.offsetWidth) / 2; cue(); };
+      requestAnimationFrame(settle);
+      setTimeout(settle, 300);  // a frame may never come in a hidden tab; the cue must still be right once it is looked at
     },
   };
 }

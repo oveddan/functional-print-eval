@@ -20,7 +20,7 @@
 
 import {
   h, add, clear, icon, badge, VERDICTS, VERDICT, ISSUE_VERDICT, verdictFromSlug, TASK_ORDER,
-  taskSlug, taskFromSlug, condSlug, condFromSlug, modelSlug, slugify, pct, money2, hours1, grams, tokens, plural,
+  taskSlug, taskFromSlug, condSlug, condFromSlug, modelSlug, slugify, pct, money2, hours1, grams, tokens, plural, readerReason,
 } from "./util.js";
 import { renderDetail, renderDetailShell, updateShell, teardown } from "./detail.js";
 import { timelineProblems } from "./timeline.js";
@@ -46,8 +46,6 @@ const AFTER_GROUP = {
 const CATEGORY_LABEL = { "control or pilot": "Controls and pilots", "infrastructure check": "Infrastructure checks", "replay study": "Replay studies" };
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const phone = matchMedia("(max-width: 760px)");  // where the scorecard table and the by-part panels fold away
-// A reason as a reader sees it: without the grader's own id on the end, "… cut through it (bridges)".
-const readerReason = (text) => String(text ?? "").replace(/ \([a-z][a-z0-9_]*\)$/, "");
 
 let card = null;    // data/scorecard.json
 let index = null;   // data/index.json
